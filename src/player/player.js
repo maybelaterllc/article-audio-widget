@@ -4,7 +4,7 @@
   function createPlayer(root, api) {
     const button = root.querySelector('.ll-play');
     const save = root.querySelector('.ll-save');
-    const podcastOrigin = api.podcastOrigin;
+    const policy = api.policy ?? listenLaterPolicy(root, api.podcastOrigin);
     const durablePlay = api.recordingPolicy === 'authoritative';
     const podcastLink = root.querySelector('.ll-podcast-subscribe') || document.createElement('a');
     podcastLink.className = 'll-podcast-subscribe';
@@ -13,17 +13,7 @@
     podcastLink.remove();
     let podcastUrl = null;
     function updatePodcast(value) {
-      podcastUrl = null;
-      if (value?.player_subscription_enabled !== true || value.enabled !== true || value.show_in_player !== true || typeof value.subscription_url !== 'string') {
-        podcastLink.remove();
-        return;
-      }
-      try {
-        const url = new URL(value.subscription_url);
-        if (url.protocol === 'https:' && url.origin === podcastOrigin && !url.username && !url.password && !url.search && !url.hash
-            && /^\/publisher-podcasts\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(url.pathname)
-            && url.href === value.subscription_url) podcastUrl = url.href;
-      } catch {}
+      podcastUrl = policy.podcastUrl?.(value) ?? null;
       if (podcastUrl) {
         if (!podcastLink.isConnected) (root.querySelector('.ll-footer') || root).append(podcastLink);
       } else podcastLink.remove();
@@ -61,8 +51,7 @@
     let position = 0;
     let mediaDuration = 0;
     let mediaReady = false;
-    let saveAvailable = false;
-    let guestListeningAvailable = false;
+    let saveLabel = null;
     let notice = '';
     let added = false;
     const saveResult = document.createElement('p');
@@ -75,39 +64,14 @@
     const saveHelp = root.querySelector('.ll-save-help');
 
     function restoreSaveReturn() {
-      try {
-        const params = new URLSearchParams(location.hash.slice(1));
-        const channel = params.get('ll_saved');
-        const receipt = JSON.parse(sessionStorage.getItem('ll.publisher-return'));
-        if (params.size !== 1 || !/^[a-f0-9]{32}$/.test(channel || '') || receipt?.channel !== channel
-            || receipt.save !== root.dataset.save || !Number.isFinite(receipt.expires) || receipt.expires <= Date.now()) return;
-        const original = new URL(receipt.url);
-        if (original.origin !== location.origin || original.pathname !== location.pathname || original.search !== location.search) return;
-        sessionStorage.removeItem('ll.publisher-return'); history.replaceState(null, '', original.href);
-        added = true; navigating = false;
-        // Only a confirmed member Save returns this tab; the marker contains no account or feed data.
-        try { localStorage.setItem('ll.publisher-listener', '1'); localStorage.setItem('ll.publisher-confirmed-return', '1'); } catch {}
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (!active || !root.isConnected) return;
-          saveResult.focus({preventScroll:true});
-          window.scrollTo(0, Number.isFinite(receipt.scroll) ? Math.max(0, receipt.scroll) : 0);
-        }));
-      } catch { /* A missing or invalid tab receipt never claims a successful Save. */ }
-    }
-    function navigateToSave(url) {
-      const target = new URL(url.href);
-      try {
-        if (location.protocol !== 'https:' && !(location.protocol === 'http:' && location.hostname === '127.0.0.1')) throw new Error('No safe return route');
-        const channel = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-        const receipt = {channel, url:location.href, save:root.dataset.save, scroll:window.scrollY, expires:Date.now()+600000};
-        const encoded = JSON.stringify(receipt);
-        sessionStorage.setItem('ll.publisher-return', encoded);
-        if (sessionStorage.getItem('ll.publisher-return') !== encoded) throw new Error('Return storage unavailable');
-        target.hash = new URLSearchParams({widget:'1', intent:url.hash.slice(1), return_url:location.href, channel}).toString();
-      } catch { /* Storage denial keeps the normal same-tab destination without an unconfirmable return. */ }
-      navigating = true; render();
-      try { window.location.assign(target.href); }
-      catch (error) { navigating = false; throw error; }
+      const receipt = policy.restoreSave?.();
+      if (!receipt) return;
+      added = true; navigating = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!active || !root.isConnected) return;
+        saveResult.focus({preventScroll:true});
+        window.scrollTo(0, Number.isFinite(receipt.scroll) ? Math.max(0, receipt.scroll) : 0);
+      }));
     }
 
     const listeners = [];
@@ -163,14 +127,14 @@
       if (podcastUrl) podcastLink.setAttribute('href', podcastUrl);
       else podcastLink.removeAttribute('href');
       button.disabled = !active || availability === 'checking' || availability === 'failed' || availability === 'unavailable';
-      save.hidden = !active || !saveAvailable || added;
+      save.hidden = !active || !saveLabel || added;
       save.disabled = !!saveRequest || navigating || added;
-      save.textContent = 'Listen later in your podcast app';
+      save.textContent = saveLabel ?? policy.defaultSaveLabel;
       save.setAttribute('aria-busy', String(!!saveRequest || navigating));
       root.toggleAttribute('data-save-complete', active && added);
       saveResult.hidden = !active || !added;
-      if (added && !savedText.textContent) savedText.textContent = 'Added to your Listen Later podcast.';
-      if (saveHelp) saveHelp.textContent = added ? 'Open your Listen Later show in your podcast app to listen.' : 'Save this article for later. No account needed.';
+      if (added && !savedText.textContent) savedText.textContent = policy.saveConfirmed;
+      if (saveHelp) saveHelp.textContent = policy.saveHelp(added);
       let label = 'Check audio status', symbol = '↻', text = notice;
       if (availability === 'checking') { label = 'Checking audio status'; text = 'Checking audio availability…'; }
       else if (availability === 'idle') { label = 'Play article'; symbol = '▶'; text = notice; }
@@ -188,7 +152,7 @@
       if (icon.classList.contains('ll-icon')) {
         icon.setAttribute('data-kind', symbol === 'Ⅱ' ? 'pause' : symbol === '▶' ? 'play' : 'retry');
       } else if (icon.textContent !== symbol) icon.textContent = symbol;
-      say(saveRequest || navigating ? 'Adding to your podcast…' : text);
+      say(saveRequest || navigating ? policy.saveProgress : text);
       updateTransport();
     }
     function retryAfter(response) {
@@ -210,7 +174,7 @@
     function interact() { polls = 0; errors = 0; notice = ''; stopTimer(); }
     function unavailable() {
       cleanupPending = false;
-      availability = 'unavailable'; intent = false; saveAvailable = false; guestListeningAvailable = false;
+      availability = 'unavailable'; intent = false; saveLabel = null;
       stopTimer(); abortRequest();
       if (saveRequest) { clearTimeout(saveRequest.deadline); saveRequest.controller.abort(); saveRequest = null; }
       navigating = false;
@@ -227,6 +191,7 @@
     }
     async function playAudio() {
       if (!active || availability !== 'ready') return;
+      if (policy.confirmPlay) loadAudio();
       const ticket = ++playGeneration;
       playback = 'starting'; notice = ''; render();
       const recordingDuration = mediaDuration || duration;
@@ -249,19 +214,15 @@
       if (Object.prototype.hasOwnProperty.call(data, 'podcast')) updatePodcast(data.podcast);
       if (['unavailable', 'private', 'disabled', 'deleted', 'removed'].includes(data.state)) { unavailable(); return; }
       if (!['idle', 'preparing', 'ready', 'failed'].includes(data.state)) throw new Error('Invalid availability');
-      let url;
-      if (data.state === 'ready') {
-        url = new URL(data.audio_url);
-        if (!['https:', 'http:'].includes(url.protocol) || url.origin !== new URL(root.dataset.serviceOrigin).origin || url.username || url.password || url.hash || !url.pathname.startsWith('/media/')) throw new Error('Invalid audio URL');
-      }
+      const url = data.state === 'ready' ? policy.mediaUrl(data) : null;
       const previous = availability;
-      availability = data.state; saveAvailable = data.save_available === true; guestListeningAvailable = saveAvailable && data.guest_listening_available === true; errors = 0;
+      availability = data.state; saveLabel = policy.saveLabel(data); errors = 0;
       if (availability === 'ready') {
         // Generic status owns the current recording; WordPress keeps its session selection.
         const replaced = pinnedUrl && pinnedUrl !== url.href && api.recordingPolicy === 'authoritative';
         if (replaced) { resetAudio(); position = 0; audio.currentTime = 0; }
         if (!pinnedUrl || replaced) { pinnedUrl = url.href; duration = typeof data.duration === 'number' && Number.isFinite(data.duration) && data.duration > 0 ? data.duration : 0; }
-        loadAudio();
+        if (!policy.confirmPlay) loadAudio();
         if (previous !== 'ready') notice = '';
         render();
         if (intent) { intent = false; playAudio(); }
@@ -272,7 +233,7 @@
         resetAudio();
         if (availability !== 'preparing') intent = false;
         notice = ''; render();
-        if (availability === 'preparing') schedule(Math.min(1000 * Math.pow(1.5, polls), 10000), 'status', minimumDelay);
+        if (availability === 'preparing') schedule(Math.min(1000 * Math.pow(1.5, polls), 10000), 'status', Math.max(minimumDelay, policy.minimumDelay?.(data) ?? 0));
         else stopTimer();
       }
     }
@@ -294,24 +255,16 @@
         clearTimeout(current.deadline); request = null;
         const minimumDelay = retryAfter(response);
         if (!response.ok) {
-          if (operation === 'play' && response.status === 409 && data?.code === 'article_cleanup_pending') {
+          if (operation === 'play' && policy.cleanupPending?.(response, data)) {
             cleanupPending = true;
             availability = 'preparing';
             render();
             if (intent) schedule(Math.min(1000 * Math.pow(1.5, polls), 5000), 'play');
             return;
           }
-          // Publisher admission notices must not hide an available personal Save.
-          const blocked = {
-            email_verification_required: 'The publisher needs to verify their email before starting free narration.',
-            website_verification_required: 'The publisher needs to verify this website before starting free narration.',
-            narration_active: 'Another article is being narrated for this publisher. Try again after it finishes.',
-            narration_cooldown: 'New narration is temporarily paused for this publisher.'
-          };
-          if (Object.prototype.hasOwnProperty.call(blocked, data?.code)) {
-            intent = false; notice = blocked[data.code];
-            const retry = Date.parse(data.retry_at);
-            if (data.code === 'narration_cooldown' && Number.isFinite(retry)) notice += ' Try again after ' + new Date(retry).toLocaleString() + '.';
+          const admissionNotice = policy.admissionNotice?.(data);
+          if (admissionNotice) {
+            intent = false; notice = admissionNotice;
             if (availability !== 'ready') availability = 'connection-error';
             render(); return;
           }
@@ -326,7 +279,7 @@
     function failure(code, minimumDelay = 0) {
       cleanupPending = false;
       if ([401, 403, 404, 410, 422].includes(code)) { unavailable(); return; }
-      intent = false; saveAvailable = false; guestListeningAvailable = false;
+      intent = false; saveLabel = null;
       const retry = code !== 429 || minimumDelay > 0;
       availability = retry ? 'connection-error' : 'failed';
       notice = 'Connection interrupted. Check audio status to continue.';
@@ -337,6 +290,9 @@
       if (!active || button.disabled) return;
       interact();
       if (availability === 'ready') {
+        if (policy.confirmPlay && !audio.hasAttribute('src')) {
+          availability = 'preparing'; intent = true; render(); refresh('play'); return;
+        }
         if (!audio.paused || playback === 'starting') { playGeneration++; playback = 'paused'; audio.pause(); render(); }
         else playAudio();
       } else if (availability === 'preparing') {
@@ -416,16 +372,17 @@
         const response = await api.saveIntent(current.controller.signal);
         const data = await response.json();
         if (!active || !root.isConnected || ticket !== lifecycle || saveRequest !== current) return;
-        if ([401, 403, 404, 410, 422].includes(response.status)) {
+        if (policy.saveDenied && [401, 403, 404, 410, 422].includes(response.status)) {
           if (availability !== 'ready') { unavailable(); return; }
           // A denied save cannot cancel audio already authorized by the media endpoint.
-          saveAvailable = false; guestListeningAvailable = false;
-          notice = 'This article can no longer be added to your podcast.'; render(); return;
+          saveLabel = null;
+          notice = policy.saveDenied; render(); return;
         }
         if (!response.ok) throw new Error('Save unavailable');
-        const url = new URL(data.save_url);
-        if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) || url.username || url.password || url.pathname !== '/publisher-save.html' || url.search || !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Error('Save unavailable');
-        navigateToSave(url);
+        const url = policy.saveDestination(data);
+        navigating = true; render();
+        try { window.location.assign(url.href); }
+        catch (error) { navigating = false; throw error; }
       } catch {
         if (active && ticket === lifecycle && saveRequest === current) { notice = 'Could not save. Please try again.'; render(); }
       } finally {
@@ -434,7 +391,7 @@
       }
     });
     return {
-      resume() { if (active) return; active = true; navigating = false; restoreSaveReturn(); lifecycle++; availability = 'checking'; intent = false; cleanupPending = false; saveAvailable = false; guestListeningAvailable = false; polls = 0; errors = 0; notice = ''; render(); refresh(); },
+      resume() { if (active) return; active = true; navigating = false; restoreSaveReturn(); lifecycle++; availability = 'checking'; intent = false; cleanupPending = false; saveLabel = null; polls = 0; errors = 0; notice = ''; render(); refresh(); },
       suspend() {
         if (!active) return;
         active = false; lifecycle++; intent = false; stopTimer(); abortRequest();

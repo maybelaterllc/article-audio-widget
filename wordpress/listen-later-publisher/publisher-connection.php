@@ -5,7 +5,7 @@ const PAIR_PENDING = 'll_publisher_pair_pending';
 const PAIR_BOUND = 'll_publisher_pair_bound';
 const EDITORIAL_CREDENTIAL_OPTION = 'll_publisher_editorial_credential';
 function pairing_configured() {
-    return defined('LL_PUBLISHER_CONNECTION_ORIGIN') && !is_wp_error(validate_service_origin(LL_PUBLISHER_CONNECTION_ORIGIN));
+    return !using_custom_provider() && defined('LL_PUBLISHER_CONNECTION_ORIGIN') && !is_wp_error(validate_service_origin(LL_PUBLISHER_CONNECTION_ORIGIN));
 }
 function pairing_token() { return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='); }
 function pairing_valid_token($value) {

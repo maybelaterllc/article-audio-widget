@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 
 // Operator-only opt-in until site onboarding is implemented. Protocol 1 remains default.
 function protocol_two() {
+    if (using_custom_provider()) return false;
     if (get_option('ll_publisher_pair_bound', [])) return true;
     return defined('LL_PUBLISHER_PROTOCOL') && LL_PUBLISHER_PROTOCOL === 2;
 }

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Listen Later Publisher
- * Description: Adds on-demand Listen Later narration to explicitly enabled public articles.
- * Version: 0.9.1
+ * Description: Adds audio to explicitly enabled public articles with Listen Later or a custom backend.
+ * Version: 0.10.0
  * Requires at least: 6.8
  * Requires PHP: 8.3
  */
@@ -11,7 +11,7 @@ namespace ListenLaterPublisher;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.9.1';
+const VERSION = '0.10.0';
 const REST_NAMESPACE = 'listenlater-publisher/v1';
 const CREDENTIAL_OPTION = 'll_publisher_site_credential';
 
@@ -66,6 +66,7 @@ function site_credential() {
 }
 
 function transport_configured() {
+    if (using_custom_provider()) return false;
     $bound = get_option('ll_publisher_pair_bound', []);
     if ($bound && ($bound['home_url'] ?? '') !== untrailingslashit(home_url())) return false;
     return !is_wp_error(validate_service_origin(service_url()))
@@ -74,6 +75,7 @@ function transport_configured() {
 }
 
 function configured() {
+    if (using_custom_provider()) return custom_config() !== null;
     return transport_configured() && get_option('ll_publisher_connected', '') === '1'
         && get_option('ll_publisher_connected_site', '') === untrailingslashit(home_url());
 }
@@ -145,7 +147,7 @@ function site_origin() {
 }
 
 function public_permission($request) {
-    if (!eligible(get_post((int) $request['id']))) {
+    if (using_custom_provider() || !eligible(get_post((int) $request['id']))) {
         return new \WP_Error('unavailable', 'Narration is unavailable for this article.', ['status' => 403]);
     }
     if (in_array(basename($request->get_route()), ['play','save-intent'], true)
@@ -265,16 +267,25 @@ add_filter('the_content', function ($content) {
     if (is_admin() || is_feed() || !is_singular('post') || !in_the_loop() || !is_main_query() || !eligible(get_post())) {
         return $content;
     }
-    $base = rest_url(REST_NAMESPACE . '/posts/' . get_the_ID() . '/');
-    // The versioned mount contains transport identity only. Publisher owns all player UI.
-    $widget = '<div data-ll-wordpress-player="1" data-status="' . esc_url($base . 'status')
-        . '" data-save="' . esc_url($base . 'save-intent') . '" data-play="' . esc_url($base . 'play')
-        . '" data-service-origin="' . esc_url(service_url()) . '" data-site-id="' . esc_attr(site_id()) . '"></div>';
+    if (using_custom_provider()) {
+        $widget = custom_player_markup(get_the_ID());
+    } else {
+        $base = rest_url(REST_NAMESPACE . '/posts/' . get_the_ID() . '/');
+        // The versioned mount contains transport identity only. Publisher owns all player UI.
+        $widget = '<div data-ll-wordpress-player="1" data-status="' . esc_url($base . 'status')
+            . '" data-save="' . esc_url($base . 'save-intent') . '" data-play="' . esc_url($base . 'play')
+            . '" data-service-origin="' . esc_url(service_url()) . '" data-site-id="' . esc_attr(site_id()) . '"></div>';
+    }
     return get_option('ll_publisher_placement', 'above') === 'below' ? $content . $widget : $widget . $content;
 }, 20);
 
 add_action('wp_enqueue_scripts', function () {
     if (is_singular('post') && eligible(get_post())) {
+        if (using_custom_provider()) {
+            wp_enqueue_style('ll-publisher-custom-player', plugins_url('player-custom.css', __FILE__), [], VERSION);
+            wp_enqueue_script('ll-publisher-custom-player', plugins_url('player-custom.js', __FILE__), [], VERSION, true);
+            return;
+        }
         // Null suppresses WordPress's ?ver query: compatible UI updates are independent of this plugin version.
         wp_enqueue_script('ll-publisher-player', service_url() . '/publisher/embed/wordpress-v1.js', [], null, true);
     }
@@ -309,3 +320,4 @@ require_once __DIR__ . '/publisher-connection.php';
 require_once __DIR__ . '/publisher-editorial.php';
 
 register_activation_hook(__FILE__, __NAMESPACE__ . '\\initialize_narration_settings');
+require_once __DIR__ . '/publisher-custom-provider.php';

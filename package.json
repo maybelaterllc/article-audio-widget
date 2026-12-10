@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "python3 tools/build_widget.py",
-    "test": "python3 tools/build_widget.py --legacy-test-assets dist-fixtures && node --test tests/embed/*.test.mjs tests/wordpress/*.test.mjs tests/custom/*.test.mjs",
+    "test": "python3 tests/package/test_release.py && python3 tools/build_widget.py --legacy-test-assets dist-fixtures && node --test tests/embed/*.test.mjs tests/wordpress/*.test.mjs tests/custom/*.test.mjs",
     "test:wordpress": "node tests/wordpress/run.mjs"
   },
   "devDependencies": {

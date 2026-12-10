@@ -54,7 +54,7 @@ test('return restoration works on a persisted page and preserves success through
  await f.click();await f.page.locator('audio').evaluate(e=>e.dispatchEvent(new Event('error')));assert.equal(await f.page.locator('.ll-save-result').isVisible(),true);assert.match((await f.state()).text,/could not be loaded/);
 });
 for(const width of [1440,390,320])test(`restored Save feedback fits and receives focus without another action at ${width}px`,async t=>{
- const f=await fixture(t);await f.page.setViewportSize({width,height:900});await f.page.addStyleTag({path:'publisher/shared/player.css'});await restore(f);
+ const f=await fixture(t);await f.page.setViewportSize({width,height:900});await f.page.addStyleTag({path:'src/player/player.css'});await restore(f);
  const result=await f.page.evaluate(()=>{const root=document.querySelector('.ll-narration'),feedback=root.querySelector('.ll-save-result');return {fits:root.scrollWidth<=root.clientWidth&&document.body.scrollWidth<=innerWidth,helper:getComputedStyle(root.querySelector('.ll-save-help')).display,active:document.activeElement===feedback,tabIndex:feedback.tabIndex};});
  assert.equal(result.fits,true);assert.notEqual(result.helper,'none');assert.equal(result.active,true);assert.equal(result.tabIndex,-1);
 });

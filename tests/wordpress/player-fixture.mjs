@@ -3,7 +3,8 @@ import {chromium} from 'playwright';
 export {chromium};
 export const script=await readFile(new URL('../../dist-fixtures/player.js',import.meta.url),'utf8');
 const logoData=(await readFile(new URL('../../src/providers/listen-later/assets/listen-later-mark.png',import.meta.url))).toString('base64');
-const playerMarkup=(await readFile(new URL('../../src/embed/player.html',import.meta.url),'utf8')).replace('LOGO_DATA','data:image/png;base64,'+logoData);
+const footer=await readFile(new URL('../../src/providers/listen-later/footer.html',import.meta.url),'utf8');
+const playerMarkup=(await readFile(new URL('../../src/embed/player.html',import.meta.url),'utf8')).replace('PLAYER_FOOTER\n',footer).replace('LOGO_DATA','data:image/png;base64,'+logoData);
 export const markup=(id=1)=>`<section class="ll-narration" data-ll-player data-status="https://fixture.test/posts/${id}/status" data-play="https://fixture.test/posts/${id}/play" data-save="https://fixture.test/posts/${id}/save-intent" data-service-origin="https://fixture.test">${playerMarkup}</section>`;
 export const ready=(id='first')=>({state:'ready',save_available:true,audio_url:`https://fixture.test/media/${id}.mp3`,duration:120});
 export async function setup(browser,{count=1,returning=false,confirmed=false,receipt=false,legacy=false}={}){

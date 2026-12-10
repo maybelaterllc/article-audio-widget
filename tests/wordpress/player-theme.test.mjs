@@ -138,7 +138,7 @@ test('live theme switching preserves ready playing audio and makes no reader req
 test('shared hosted mounting remains outside embedded theme selection', async t => {
   const page = await browser.newPage(); t.after(() => page.close());
   await page.setContent(`<!doctype html><html data-theme="dark"><body>${markup()}</body></html>`);
-  const shared = await readFile(new URL('../../shared/player.js', import.meta.url), 'utf8');
+  const shared = await readFile(new URL('../../dist/shared-player.js', import.meta.url), 'utf8');
   await page.addScriptTag({content: shared + '\nmountPlayers(() => document.querySelectorAll("[data-ll-player]"), () => ({status: () => new Promise(() => {})}));'});
   assert.equal(await theme(page), null);
 });

@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {test,before,after} from 'node:test';import assert from 'node:assert/strict';
 import {chromium,setup,ready,markup,script} from './player-fixture.mjs';
 let browser;before(async()=>browser=await chromium.launch({headless:true}));after(async()=>browser?.close());
@@ -74,10 +75,10 @@ test('article return accepts only its matching receipt and restores the original
 
 test('WordPress distributable contains the canonical shared player and its proxy adapter',async()=>{
  const {readFile}=await import('node:fs/promises');
- const base=new URL('../',import.meta.url);
- const shared=await readFile(new URL('../shared/player.js',base),'utf8');
- const adapter=await readFile(new URL('adapter.js',base),'utf8');
- const bundled=await readFile(new URL('listen-later-publisher/player.js',base),'utf8');
+ const base=new URL('../../',import.meta.url);
+ const shared=await readFile(new URL('dist/shared-player.js',base),'utf8');
+ const adapter=await readFile(new URL('src/wordpress/bundled.js',base),'utf8');
+ const bundled=await readFile(new URL('dist-fixtures/player.js',base),'utf8');
  assert.ok(bundled.includes(shared.replace(/[^\x00-\x7f]/g, char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'))));assert.ok(bundled.includes(adapter));
 });
 
@@ -171,8 +172,7 @@ test('stale publisher block cannot replace readiness after a new page lifecycle'
 
 
 test('native audio makes no media request before Play and retains seek, speed and lifecycle behavior',async t=>{
- const {readFile}=await import('node:fs/promises');
- const recording=await readFile(new URL('../../../tools/local-smoke-test/fixtures/r2-audio/sample.mp3',import.meta.url));
+ const recording=execFileSync('python3',['-c','import sys; from examples.provider.server import audio_fixture; sys.stdout.buffer.write(audio_fixture())']);
  const context=await browser.newContext();t.after(()=>context.close());
  const page=await context.newPage();const media=[];let statuses=0;
  await page.addInitScript(()=>{window.nativePlays=0;document.addEventListener('play',()=>nativePlays++,true);});
@@ -186,7 +186,7 @@ test('native audio makes no media request before Play and retains seek, speed an
    media.push(route.request().headers().range||'full');
    const match=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
    const start=match?Number(match[1]):0,end=match?Math.min(Number(match[2]||recording.length-1),recording.length-1):recording.length-1;
-   return route.fulfill({status:match?206:200,contentType:'audio/mpeg',headers:{'Accept-Ranges':'bytes',...(match?{'Content-Range':`bytes ${start}-${end}/${recording.length}`}:{})},body:recording.subarray(start,end+1)});
+   return route.fulfill({status:match?206:200,contentType:'audio/wav',headers:{'Accept-Ranges':'bytes',...(match?{'Content-Range':`bytes ${start}-${end}/${recording.length}`}:{})},body:recording.subarray(start,end+1)});
   }
   return route.fulfill({status:404,body:''});
  });

@@ -8,7 +8,7 @@ class Element {
 }
 const root=new Element();root.dataset={postId:'1087',endpoint:'/api/',user:'1',nonce:'fixture'};
 const calls=[];
-vm.runInNewContext(readFileSync('publisher/wordpress/listen-later-publisher/publisher-editorial.js','utf8'),{
+vm.runInNewContext(readFileSync('wordpress/listen-later-publisher/publisher-editorial.js','utf8'),{
  URL,WeakSet,location:{href:'https://fixture.test/',origin:'https://fixture.test'},
  document:{readyState:'complete',documentElement:{},addEventListener(){},querySelectorAll:()=>[root],createElement:()=>new Element()},
  MutationObserver:class{observe(){}},sessionStorage:{getItem:()=>null},

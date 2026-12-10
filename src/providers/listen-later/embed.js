@@ -288,5 +288,3 @@ async function startGeneric() {
   } catch { installationReport('The player could not initialize. Check the network connection and article selector.'); }
   finally { clearTimeout(deadline); }
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startGeneric, {once: true});
-else startGeneric();

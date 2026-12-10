@@ -194,7 +194,7 @@ test('duplicate execution never mounts or requests twice',async t=>{const {page,
 for(const options of [{id:'not-a-uuid'},{src:asset+'?other=1'},{extra:`<script data-listenlater-site="${site}"></script>`},{extra:'<div data-listenlater-player></div>'}])test('invalid marker or selected mount fails closed '+JSON.stringify(options),async t=>{const {page,calls}=await setup(t,options);assert.equal(await page.locator('.ll-narration').count(),0);assert.equal(calls.filter(x=>x.action!=='config').length,0);});
 for(const options of [{selector:'.missing'},{extra:'<article>ambiguous</article>'}])test('invalid automatic placement region fails closed '+JSON.stringify(options),async t=>{const {page,calls}=await setup(t,{mode:'all_public',mount:false,...options});assert.equal(await page.locator('.ll-narration').count(),0);assert.deepEqual(calls.map(x=>x.action),['config']);});
 test('page URL stays request data and never enters markup',async t=>{const {page,calls}=await setup(t);await page.evaluate(()=>history.replaceState(null,'','?q=%3Cimg%20src=x%20onerror=alert(1)%3E'));await page.locator('.ll-play').click();assert.match(calls.at(-1).body.article_url,/%3Cimg/);assert.equal(await page.locator('img[src=x]').count(),0);});
-test('generated assets are deterministic and verified against shared sources',()=>{execFileSync('python3',['publisher/deploy/build.py','--assets-only','--check']);});
+test('generated assets are deterministic and verified against shared sources',()=>{execFileSync('python3',['tools/build_widget.py','--check']);});
 
 test('generic returning hint uses same-tab navigation and leaves identity to the destination',async t=>{
  const {page}=await setup(t,{returning:true});

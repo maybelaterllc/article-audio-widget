@@ -151,6 +151,7 @@ function editorial_panel($post) {
     if (!current_user_can('edit_post',$post->ID)) return;
     wp_nonce_field('ll_publisher_post_save','ll_publisher_post_nonce');
     echo narration_select($post->ID).'<p>Save the post to apply this setting. Narration uses the saved public article.</p>';
+    if (using_custom_provider()) return;
     if (!eligible($post)) {echo '<p>Publish a public article and enable its narration to use these controls.</p>';return;}
     if (editorial_credential()===null) {echo '<p>Connect this website with editorial access in your Listen Later Publisher account.</p>';return;}
     echo '<div data-ll-editorial data-endpoint="'.esc_url(rest_url(REST_NAMESPACE.'/posts/'.$post->ID.'/editorial/')).'" data-post-id="'.(int)$post->ID.'" data-user="'.(int)get_current_user_id().'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'"><p>Loading narration status…</p><noscript>Enable JavaScript to review narration.</noscript></div>';
@@ -159,6 +160,7 @@ function editorial_panel($post) {
 add_action('admin_enqueue_scripts',function($hook){
     if (in_array($hook,['post.php','post-new.php'],true) && get_post_type()==='post') {
         wp_enqueue_style('ll-publisher-admin',plugins_url('publisher-admin.css',__FILE__),[],VERSION);
+        if (using_custom_provider()) return;
         wp_enqueue_script('ll-publisher-editorial',plugins_url('publisher-editorial.js',__FILE__),[],VERSION,true);
     }
 });
