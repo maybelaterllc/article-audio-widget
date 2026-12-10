@@ -1,0 +1,54 @@
+<?php
+require_once '/wordpress/wp-load.php';
+function editorial_check($value,$message){if(!$value)throw new RuntimeException('EDITORIAL FAILED: '.$message);}
+editorial_check(function_exists('ListenLaterPublisher\\editorial_proxy'),'editorial adapter exists');
+ListenLaterPublisher\initialize_narration_settings();editorial_check(get_option('ll_publisher_default_enabled')==='0','activation persists default off');
+update_option('ll_publisher_default_enabled','1',false);ListenLaterPublisher\initialize_narration_settings();editorial_check(get_option('ll_publisher_default_enabled')==='1','reactivation preserves explicit site default');
+editorial_check(ListenLaterPublisher\editorial_error(['malformed'])->get_error_code()==='service_unavailable','malformed upstream error sanitized');
+$tooLong=ListenLaterPublisher\editorial_error('article_too_long');
+editorial_check($tooLong->get_error_code()==='article_too_long' && $tooLong->get_error_data()['status']===409 && strpos($tooLong->get_error_message(),'character limit')!==false,'length rejection preserves actionable code and status');
+wp_set_current_user(1);$id=wp_insert_post(['post_title'=>'Editorial fixture','post_content'=>'<p>Saved public content.</p>','post_status'=>'publish','post_author'=>1]);
+delete_option('ll_publisher_default_enabled');delete_post_meta($id,'_ll_publisher_enabled');
+editorial_check(ListenLaterPublisher\narration_mode($id)==='inherit'&&!ListenLaterPublisher\narration_enabled($id),'upgrade absent metadata stays off');
+update_post_meta($id,'_ll_publisher_enabled','1');editorial_check(ListenLaterPublisher\narration_mode($id)==='on'&&ListenLaterPublisher\narration_enabled($id),'preserve existing explicit opt-in');
+ListenLaterPublisher\set_narration_mode($id,'inherit');update_option('ll_publisher_default_enabled','1',false);editorial_check(ListenLaterPublisher\narration_enabled($id),'inherit site on');
+ListenLaterPublisher\set_narration_mode($id,'off');editorial_check(!ListenLaterPublisher\narration_enabled($id)&&get_post_meta($id,'_ll_publisher_enabled',true)==='0','explicit off survives site on');
+$_POST=['ll_publisher_post_nonce'=>wp_create_nonce('ll_publisher_post_save'),'ll_publisher_mode'=>'inherit'];ListenLaterPublisher\save_post($id);editorial_check(ListenLaterPublisher\narration_mode($id)==='inherit','editor saves inherit');
+$_POST=['ll_publisher_post_nonce'=>'bad','ll_publisher_mode'=>'on'];ListenLaterPublisher\save_post($id);editorial_check(ListenLaterPublisher\narration_mode($id)==='inherit','invalid nonce cannot set mode');$_POST=[];
+$invalid=['operation'=>'article','_wpnonce'=>wp_create_nonce('ll_publisher_settings'),'post_id'=>$id,'mode'=>'1'];editorial_check(is_wp_error(ListenLaterPublisher\publisher_action($invalid)),'invalid tri-state rejected');
+$setting=['operation'=>'activation','_wpnonce'=>wp_create_nonce('ll_publisher_settings'),'default_enabled'=>'0'];
+editorial_check(ListenLaterPublisher\publisher_action($setting)===true&&!ListenLaterPublisher\narration_enabled($id),'administrator turns site default off');
+$editor=wp_insert_user(['user_login'=>'editorial-editor','user_pass'=>'FixtureEditor42!','role'=>'editor']);wp_set_current_user($editor);$setting['_wpnonce']=wp_create_nonce('ll_publisher_settings');editorial_check(is_wp_error(ListenLaterPublisher\publisher_action($setting)),'editor cannot manage site default');
+ListenLaterPublisher\set_narration_mode($id,'on');
+$site='11111111-1111-4111-8111-111111111111';$install=wp_generate_uuid4();$key=ListenLaterPublisher\pairing_token();$editorKey=ListenLaterPublisher\pairing_token();
+if(!defined('LL_PUBLISHER_CONNECTION_ORIGIN'))define('LL_PUBLISHER_CONNECTION_ORIGIN','https://editorial.example.test');
+update_option('ll_publisher_pair_bound',['site_id'=>$site,'installation_id'=>$install,'home_url'=>untrailingslashit(home_url()),'connection_epoch'=>1,'credential_generation'=>1,'editorial_ready'=>true],false);
+update_option('ll_publisher_installation_id',$install,false);update_option('ll_publisher_site_id',$site,false);update_option('ll_publisher_service_url',LL_PUBLISHER_CONNECTION_ORIGIN,false);update_option(ListenLaterPublisher\CREDENTIAL_OPTION,$key,false);update_option(ListenLaterPublisher\EDITORIAL_CREDENTIAL_OPTION,$editorKey,false);update_option('ll_publisher_connected','1');update_option('ll_publisher_connected_site',untrailingslashit(home_url()));
+function editorial_request($id,$op,$body){$r=new WP_REST_Request('POST','/listenlater-publisher/v1/posts/'.$id.'/editorial/'.$op);$r->set_url_params(['id'=>(string)$id,'operation'=>$op]);$r->set_header('Content-Type','application/json');$r->set_header('X-WP-Nonce',wp_create_nonce('wp_rest'));$r->set_body(wp_json_encode($body));return $r;}
+$calls=[];$failure=null;$view=null;$mismatch=false;
+$transport=function($pre,$args,$url)use(&$calls,&$failure,&$view,&$mismatch,$id,$site,$key,$editorKey){
+ $calls[]=[$url,$args];editorial_check(str_starts_with($url,LL_PUBLISHER_CONNECTION_ORIGIN.'/publisher-editorial/'),'fixed editorial route');editorial_check($args['headers']['Authorization']==='Bearer '.$key&&$args['headers']['X-LL-Admin-Authorization']==='Bearer '.$editorKey&&$args['headers']['X-LL-Site']===$site,'independent paired secrets');
+ editorial_check($args['redirection']===0&&$args['limit_response_size']===16384,'bounded no redirect');
+ if($failure)return $failure;
+ $s=ListenLaterPublisher\source_snapshot($id);$view=['source'=>['post_id'=>$id,'source_epoch'=>$s['source_epoch'],'source_sequence'=>$s['source_sequence'],'source_digest'=>$s['source']['source_digest'],'character_count'=>42],'current'=>null,'pending'=>null,'latest'=>null,'allowance'=>null,'can_regenerate'=>false,'can_retry'=>false,'reason'=>'allowance_unconfigured'];
+ if(!str_ends_with($url,'/status'))$view['recording_id']='22222222-2222-4222-8222-222222222222';
+ if($mismatch)$view['source']['source_sequence']++;
+ $view['private_token']='must-not-forward';
+ return ['headers'=>[],'body'=>wp_json_encode($view),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[]];
+};add_filter('pre_http_request',$transport,10,3);
+$r=editorial_request($id,'status',['post_id'=>$id]);editorial_check(ListenLaterPublisher\editorial_permission($r)===true,'editor may inspect another author post');
+$result=ListenLaterPublisher\editorial_proxy($r);editorial_check($result instanceof WP_REST_Response&&!isset($result->get_data()['private_token']),'safe status projection');
+$preview=$result->get_data()['source'];unset($preview['character_count']);$preview['request_key']=wp_generate_uuid4();
+$command=editorial_request($id,'regenerate',$preview);editorial_check(ListenLaterPublisher\editorial_proxy($command) instanceof WP_REST_Response,'editor command submitted');editorial_check(json_decode(end($calls)[1]['body'],true)===$preview,'confirmation uses exact preview');
+$failure=new WP_Error('lost','Simulated lost response');editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($command)),'lost response remains error');$sent=end($calls)[1]['body'];$failure=null;ListenLaterPublisher\editorial_proxy($command);editorial_check(end($calls)[1]['body']===$sent,'retry preserves exact request key and preview');
+$mismatch=true;$uncertain=ListenLaterPublisher\editorial_proxy($command);editorial_check($uncertain->get_error_code()==='service_unavailable','successful mismatched command response retains uncertain outcome');$mismatch=false;
+$count=count($calls);wp_update_post(['ID'=>$id,'post_title'=>'Edited after preview']);$changed=ListenLaterPublisher\editorial_proxy($command);editorial_check(is_wp_error($changed)&&$changed->get_error_code()==='source_changed'&&count($calls)===$count,'source change requires new review before backend call');
+wp_update_post(['ID'=>$id,'post_content'=>'<p>[unsupported_editor_shortcode]</p>']);$unsupported=ListenLaterPublisher\editorial_proxy($r);editorial_check(is_wp_error($unsupported)&&$unsupported->get_error_code()==='unsupported_shortcode'&&count($calls)===$count,'unsupported source explains the editorial failure without HTTP');wp_update_post(['ID'=>$id,'post_content'=>'<p>Saved public content.</p>']);
+$bad=editorial_request($id,'status',['post_id'=>$id+1]);editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($bad))&&count($calls)===$count,'body cannot select another post');
+$bad=editorial_request($id,'status',['post_id'=>$id]);$bad->set_header('X-WP-Nonce','bad');editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($bad))&&count($calls)===$count,'nonce required');
+wp_set_current_user(0);editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($r))&&count($calls)===$count,'anonymous denied before transport');wp_set_current_user($editor);
+wp_update_post(['ID'=>$id,'post_status'=>'private']);editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($r))&&count($calls)===$count,'private post denied');wp_update_post(['ID'=>$id,'post_status'=>'publish']);
+ob_start();ListenLaterPublisher\editorial_panel(get_post($id));$html=ob_get_clean();editorial_check(!str_contains($html,$key)&&!str_contains($html,$editorKey)&&str_contains($html,'data-ll-editorial'),'editor panel contains no service secrets');
+$bound=get_option(ListenLaterPublisher\PAIR_BOUND);$original=$bound;foreach([false,null] as $ready){$bound['editorial_ready']=$ready;update_option(ListenLaterPublisher\PAIR_BOUND,$bound,false);editorial_check(ListenLaterPublisher\editorial_credential()===null,'missing editorial readiness fails closed');}update_option(ListenLaterPublisher\PAIR_BOUND,$original,false);$bound=$original;$bound['home_url'].='/clone';update_option(ListenLaterPublisher\PAIR_BOUND,$bound,false);editorial_check(is_wp_error(ListenLaterPublisher\editorial_proxy($r))&&count($calls)===$count,'clone cannot send copied editorial key');
+remove_filter('pre_http_request',$transport,10);wp_set_current_user(0);
+echo "PASS editorial WordPress: activation inheritance/upgrade, capabilities/nonces, paired roles, exact preview/replay, source changes, safe projections, private/clone isolation\n";

@@ -1,0 +1,176 @@
+[
+  {
+    "name": "classic prose",
+    "title": "Title",
+    "html": "<h2>Heading</h2><p>First &amp; second.</p><blockquote><p>Quote.</p></blockquote>",
+    "text": "Title\n\nHeading\n\nFirst & second.\n\nQuote."
+  },
+  {
+    "name": "block prose",
+    "title": "Title",
+    "html": "<!-- wp:paragraph --><p>Before.</p><!-- /wp:paragraph --><!-- wp:heading --><h2>Next</h2><!-- /wp:heading -->",
+    "text": "Title\n\nBefore.\n\nNext"
+  },
+  {
+    "name": "classic nested list",
+    "title": "Title",
+    "html": "<ul><li>Parent<ul><li>Child A</li><li>Child B</li></ul>Tail</li><li>Sibling</li></ul>",
+    "text": "Title\n\nParent\n\nChild A\n\nChild B\n\nTail\n\nSibling"
+  },
+  {
+    "name": "block nested list",
+    "title": "Title",
+    "html": "<!-- wp:list --><ul><!-- wp:list-item --><li>Parent<!-- wp:list --><ul><!-- wp:list-item --><li>Child</li><!-- /wp:list-item --></ul><!-- /wp:list -->Tail</li><!-- /wp:list-item --><!-- wp:list-item --><li>Sibling</li><!-- /wp:list-item --></ul><!-- /wp:list -->",
+    "text": "Title\n\nParent\n\nChild\n\nTail\n\nSibling"
+  },
+  {
+    "name": "inline SQL",
+    "title": "Title",
+    "html": "<p>Use <code>SELECT [name] FROM t WHERE a &lt; 2;</code> now.</p>",
+    "text": "Title\n\nUse SELECT [name] FROM t WHERE a < 2; now."
+  },
+  {
+    "name": "code notice",
+    "title": "Title",
+    "html": "<!-- wp:code --><pre><code>secret SQL [explode]</code></pre><!-- /wp:code -->",
+    "text": "Title\n\nCode example omitted. See the article for the code."
+  },
+  {
+    "name": "preformatted notice",
+    "title": "Title",
+    "html": "<p>Before.</p><pre>data</pre><p>After.</p>",
+    "text": "Title\n\nBefore.\n\nCode example omitted. See the article for the code.\n\nAfter."
+  },
+  {
+    "name": "classic table",
+    "title": "Title",
+    "html": "<p>Before.</p><table><caption>Caption</caption><thead><tr><th>Header</th></tr></thead><tbody><tr><td>Cell</td></tr></tbody></table><p>After.</p>",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "nested merged table",
+    "title": "Title",
+    "html": "<p>Before.</p><table><tr><td rowspan=\"2\" colspan=\"3\">Cell<table><tr><td>Nested</td></tr></table></td></tr></table><p>After.</p>",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "block table",
+    "title": "Title",
+    "html": "<!-- wp:paragraph --><p>Before.</p><!-- /wp:paragraph --><!-- wp:table --><figure class=\"wp-block-table\"><table><tr><td>Cell</td></tr></table><figcaption>Caption</figcaption></figure><!-- /wp:table --><!-- wp:paragraph --><p>After.</p><!-- /wp:paragraph -->",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "omitted media",
+    "title": "Title",
+    "html": "<p>Before.</p><img alt=\"Alt\" src=\"x\"><figure><img src=\"x\"><figcaption>Caption</figcaption></figure><audio>Fallback</audio><video>Fallback</video><iframe>Embed</iframe><p>After.</p>",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "block media",
+    "title": "Title",
+    "html": "<!-- wp:image --><figure><img src=\"x\"><figcaption>Caption</figcaption></figure><!-- /wp:image --><!-- wp:embed --><figure>Embedded text</figure><!-- /wp:embed --><!-- wp:paragraph --><p>Kept.</p><!-- /wp:paragraph -->",
+    "text": "Title\n\nKept."
+  },
+  {
+    "name": "caption shortcode",
+    "title": "Title",
+    "html": "<p>Before.</p>[caption id=\"x\"]Image caption [explode][/caption]<p>After.</p>",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "single entity decode",
+    "title": "Title",
+    "html": "<p>&amp;lt;b&amp;gt; Café 😀 a&nbsp;b</p>",
+    "text": "Title\n\n&lt;b&gt; Café 😀 a b"
+  },
+  {
+    "name": "encoded title",
+    "title": "&lt;b&gt;Title &amp; more&lt;/b&gt;",
+    "html": "<p>Body.</p>",
+    "text": "Title & more\n\nBody."
+  },
+  {
+    "name": "zero title and body",
+    "title": "0",
+    "html": "<p>0</p>",
+    "text": "0\n\n0"
+  },
+  {
+    "name": "empty both",
+    "title": "",
+    "html": "",
+    "error": "empty_content"
+  },
+  {
+    "name": "title only",
+    "title": "Title",
+    "html": "<table><tr><td>omit</td></tr></table>",
+    "text": "Title"
+  },
+  {
+    "name": "body only",
+    "title": "",
+    "html": "<p>Body.</p>",
+    "text": "Body."
+  },
+  {
+    "name": "malformed recoverable",
+    "title": "Title",
+    "html": "<p>First<p>Second",
+    "text": "Title\n\nFirst\n\nSecond"
+  },
+  {
+    "name": "unknown block",
+    "title": "Title",
+    "html": "<!-- wp:vendor/mystery --><p>Guess?</p><!-- /wp:vendor/mystery -->",
+    "error": "unsupported_content"
+  },
+  {
+    "name": "dynamic block",
+    "title": "Title",
+    "html": "<!-- wp:latest-posts /-->",
+    "error": "unsupported_content"
+  },
+  {
+    "name": "registered shortcode",
+    "title": "Title",
+    "html": "<p>[explode]</p>",
+    "error": "unsupported_shortcode"
+  },
+  {
+    "name": "unknown shortcode",
+    "title": "Title",
+    "html": "<p>[something key=\"x\"]</p>",
+    "error": "unsupported_shortcode"
+  },
+  {
+    "name": "hidden content",
+    "title": "Title",
+    "html": "<p>Before.</p><aside>aside</aside><div hidden>hidden</div><script>bad()</script><p>After.</p>",
+    "text": "Title\n\nBefore.\n\nAfter."
+  },
+  {
+    "name": "CRLF",
+    "title": "Title",
+    "html": "<p>First\r\nline.</p><p>Next.</p>",
+    "text": "Title\n\nFirst\nline.\n\nNext."
+  },
+  {
+    "name": "invalid content type",
+    "title": "Title",
+    "html": null,
+    "error": "invalid_content"
+  },
+  {
+    "name": "code placeholder cannot replace prose",
+    "title": "Title",
+    "html": "<p>LLCODE0END and <code>SQL</code>.</p>",
+    "text": "Title\n\nLLCODE0END and SQL."
+  },
+  {
+    "name": "literal caption in inline code",
+    "title": "Title",
+    "html": "<p>Use <code>[caption]literal[/caption]</code>.</p>",
+    "text": "Title\n\nUse [caption]literal[/caption]."
+  }
+]

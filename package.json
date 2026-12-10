@@ -1,0 +1,13 @@
+{
+  "name": "listen-later-publisher-widget",
+  "private": true,
+  "scripts": {
+    "build": "python3 tools/build_widget.py",
+    "test": "python3 tools/build_widget.py --legacy-test-assets dist-fixtures && node --test tests/embed/*.test.mjs tests/wordpress/*.test.mjs tests/custom/*.test.mjs",
+    "test:wordpress": "node tests/wordpress/run.mjs"
+  },
+  "devDependencies": {
+    "@wp-playground/cli": "3.1.53",
+    "playwright": "1.62.1"
+  }
+}
