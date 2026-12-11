@@ -2,6 +2,32 @@
 namespace ListenLaterPublisher;
 defined('ABSPATH') || exit;
 
+// Local snapshot of Publisher's selectable Economy voices. Settings work offline.
+const ECONOMY_VOICES = [
+    'af_heart' => 'Heart — English (United States)',
+    'af_bella' => 'Bella — English (United States)',
+    'bf_emma' => 'Emma — English (United Kingdom)',
+    'bm_george' => 'George — English (United Kingdom)',
+    'zf_xiaobei' => 'Xiaobei — Chinese (China)',
+    'zf_xiaoxiao' => 'Xiaoxiao — Chinese (China)',
+    'zm_yunjian' => 'Yunjian — Chinese (China)',
+    'zm_yunxi' => 'Yunxi — Chinese (China)',
+    'ef_dora' => 'Dora — Spanish',
+    'em_alex' => 'Alex — Spanish',
+    'ff_siwis' => 'Siwis — French',
+    'hf_alpha' => 'Alpha — Hindi (India)',
+    'hm_omega' => 'Omega — Hindi (India)',
+    'if_sara' => 'Sara — Italian (Italy)',
+    'im_nicola' => 'Nicola — Italian (Italy)',
+    'pf_dora' => 'Dora — Portuguese (Brazil)',
+    'pm_alex' => 'Alex — Portuguese (Brazil)',
+];
+
+function drop_in_voice() {
+    $voice = get_option('ll_publisher_drop_in_voice', 'af_heart');
+    return is_string($voice) && isset(ECONOMY_VOICES[$voice]) ? $voice : 'af_heart';
+}
+
 function drop_in_origin() {
     $origin = defined('LL_PUBLISHER_CONNECTION_ORIGIN') ? LL_PUBLISHER_CONNECTION_ORIGIN : 'https://publisher.listenlater.net';
     return is_wp_error(validate_service_origin($origin)) ? '' : $origin;
@@ -16,7 +42,9 @@ function using_drop_in() {
 
 add_action('wp_head', function () {
     if (using_drop_in() && is_singular('post') && eligible(get_post())) {
-        echo '<meta name="article-audio-widget" content="wordpress-v1">' . "\n";
+        $voice = drop_in_voice();
+        $attribute = $voice === 'af_heart' ? '' : ' data-listenlater-voice="' . esc_attr($voice) . '"';
+        echo '<meta name="article-audio-widget" content="wordpress-v1"' . $attribute . '>' . "\n";
     }
 });
 

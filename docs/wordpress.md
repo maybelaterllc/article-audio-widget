@@ -4,6 +4,8 @@ The same ZIP installs on either backend. It requires WordPress 6.8 or later and 
 
 For a fresh installation, activate the plugin and open a public post. Listen Later is selected, narration is enabled for eligible posts, and the plugin's bundled player appears automatically. The server verifies the published WordPress marker on first use and returns the website's public handle. Reader Play starts narration. You can later use a Publisher account to claim the website.
 
+To change Heart, the default voice, open **Settings → Listen Later Publisher → Narration voice**, choose an [Economy voice](economy-voices.md), and click **Save voice**. This applies to new recordings.
+
 Use the site default, individual post controls, and placement controls to choose where narration appears. Drafts, private posts, password-protected posts, excluded content, and disabled posts remain ineligible. The plugin rechecks eligibility before rendering, before forwarding each request, and after the provider responds.
 
 An upgrade preserves existing narration settings, pairing, credentials, placement, and per-post choices. A saved connection, including a disabled one, continues through the paired setup. Fresh automatic activation applies only to installations without saved narration configuration or connection state.

@@ -159,3 +159,15 @@ test('custom provider takes precedence before universal Listen Later bootstrap',
   assert.deepEqual(calls.map(call => call.action), ['status']);
   assert.equal(calls[0].url, 'https://api.fixture.test/widget/v1/status');
 });
+
+for (const voice of ['ff_siwis', 'google_puck', 'unknown']) {
+  test('published voice stays out of public requests: ' + voice, async t => {
+    const {page, calls} = await setup(t, {attributes:'data-listenlater-voice="' + voice + '"'});
+    await page.getByRole('button', {name:'Play article', exact:true}).waitFor();
+    await page.locator('script[data-listenlater]').evaluate(node => node.dataset.listenlaterVoice = 'bf_emma');
+    const sent = page.waitForRequest(request => request.url().endsWith('/publisher-generic/play'));
+    await page.locator('.ll-play').click();
+    assert.deepEqual((await sent).postDataJSON(), {site_id:site, article_url:origin+'/article'});
+    assert.deepEqual(calls[0].body, {article_url:origin+'/article'});
+  });
+}

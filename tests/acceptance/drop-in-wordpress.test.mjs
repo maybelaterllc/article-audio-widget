@@ -64,7 +64,7 @@ async function provider(t) {
       assert.equal(request.headers.origin, new URL(body.article_url).origin);
       assert.deepEqual(Object.keys(body), ['article_url']);
       const page = await (await fetch(body.article_url)).text();
-      assert.match(page, /<meta name="article-audio-widget" content="wordpress-v1">/);
+      assert.match(page, /<meta name="article-audio-widget" content="wordpress-v1"( data-listenlater-voice="[a-z_]+")?>/);
       json(200, {site_id:state.malformed ? 'invalid' : siteId, coverage:'automatic'}); return;
     }
     if (path === '/publisher-site/protocol') { json(200, {protocol:2, source_epoch:1}); return; }
@@ -252,4 +252,50 @@ test('real previous ZIP upgrades preserve paired credentials, controls and publi
   const attempts = await noHostedAttempts(php, trace);
   await proof('previous-wordpress-upgrade', {status:'PASS', candidate, previousZip, requests:state.requests.map(({authorization,...rest}) => rest),
     wordpressHttpAttempts:attempts, core:await php('echo get_bloginfo("version");')});
+});
+
+test('only the administrator can publish an automatic Economy voice', async t => {
+  const state = await provider(t);
+  const {php, url} = await installation(t);
+  const marker = async () => (await (await fetch(url)).text()).match(/<meta name="article-audio-widget"[^>]+>/)[0];
+  const initial = await marker();
+  assert.equal(initial, '<meta name="article-audio-widget" content="wordpress-v1">');
+  const submit = "echo is_wp_error(ListenLaterPublisher\\publisher_action(['operation'=>'voice','voice'=>'google_puck',"
+    + "'_wpnonce'=>wp_create_nonce('ll_publisher_settings')]))?'denied':'accepted';";
+  assert.equal(await php(submit.replace('google_puck','bf_emma')), 'denied');
+  await php("wp_set_password('fixture-voice-password',1);");
+  const trace = await guardedBrowser(t, [origin, backend]);
+  const admin = await trace.context.newPage();
+  await admin.goto(origin + '/wp-login.php');
+  await admin.locator('#user_login').fill('admin');
+  await admin.locator('#user_pass').fill('fixture-voice-password');
+  await admin.locator('#wp-submit').click();
+  await admin.waitForURL(/\/wp-admin\//);
+  await admin.goto(origin + '/wp-admin/options-general.php?page=listen-later-publisher');
+  const select = admin.getByLabel('Economy voice', {exact:true});
+  assert.equal(await select.inputValue(), 'af_heart');
+  const options = await select.locator('option').evaluateAll(nodes => Object.fromEntries(nodes.map(n => [n.value, n.text])));
+  assert.equal(Object.keys(options).length, 17);
+  assert.equal(options.pf_dora, 'Dora — Portuguese (Brazil)');
+  assert.equal(options.ef_dora, 'Dora — Spanish');
+  await select.selectOption('zf_xiaobei');
+  await admin.getByRole('button', {name:'Save voice'}).click();
+  await admin.getByText('Economy voice saved.').waitFor();
+  assert.equal(await select.inputValue(), 'zf_xiaobei');
+  assert.equal(await php('wp_set_current_user(1);' + submit), 'denied');
+  assert.equal(await php('wp_set_current_user(1);' + submit.replace('google_puck','af_alloy')), 'denied');
+  const chosen = await marker();
+  assert.equal(chosen, '<meta name="article-audio-widget" content="wordpress-v1" data-listenlater-voice="zf_xiaobei">');
+  assert.equal(state.requests.length, 0);
+  const reader = await trace.context.newPage();
+  await reader.goto(url);
+  await reader.getByRole('button', {name:'Play article', exact:true}).click();
+  await reader.waitForFunction(() => document.querySelector('.ll-narration audio')?.currentTime > 0);
+  assert.deepEqual(state.requests.find(x => x.path.endsWith('/play')).body, {site_id:siteId, article_url:url});
+  await select.selectOption('af_heart');
+  await admin.getByRole('button', {name:'Save voice'}).click();
+  await admin.getByText('Economy voice saved.').waitFor();
+  assert.equal(await marker(), initial);
+  const attempts = await noHostedAttempts(php, trace);
+  await proof('wordpress-voices', {candidate, initial, chosen, options, wordpressHttpAttempts:attempts});
 });

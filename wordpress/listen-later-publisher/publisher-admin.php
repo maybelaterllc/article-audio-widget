@@ -118,6 +118,14 @@ function publisher_action($input) {
         return new \WP_Error('forbidden', 'Sign in as a WordPress administrator and reload this page.');
     }
     $operation = $input['operation'] ?? '';
+    if ($operation === 'voice') {
+        $voice = $input['voice'] ?? null;
+        if (!using_drop_in() || !is_string($voice) || !isset(ECONOMY_VOICES[$voice])) {
+            return new \WP_Error('voice', 'Choose an available Economy voice.');
+        }
+        update_option('ll_publisher_drop_in_voice', $voice, false);
+        return true;
+    }
     if ($operation === 'provider') return save_provider_settings($input);
     if (using_custom_provider() && in_array($operation, ['pair_code', 'pair_retry', 'pair_new_site', 'save_connection', 'connect', 'disconnect'], true)) {
         return new \WP_Error('provider', 'These connection controls are for Listen Later.');
@@ -166,7 +174,7 @@ add_action('admin_post_ll_publisher_settings', function () {
         set_transient('ll_publisher_error_' . get_current_user_id(), $result->get_error_message(), 60);
     }
     $operation = isset($input['operation']) ? sanitize_key($input['operation']) : '';
-    $notice = is_wp_error($result) ? 'error' : (in_array($operation, ['save_connection', 'connect', 'disconnect', 'placement', 'activation', 'article', 'provider'], true) ? $operation : 'saved');
+    $notice = is_wp_error($result) ? 'error' : (in_array($operation, ['save_connection', 'connect', 'disconnect', 'placement', 'activation', 'article', 'provider', 'voice'], true) ? $operation : 'saved');
     wp_safe_redirect(add_query_arg(['page' => 'listen-later-publisher', 'll_notice' => $notice], admin_url('options-general.php')));
     exit;
 });
@@ -194,6 +202,7 @@ function publisher_page() {
         'activation' => 'Site narration default saved.',
         'article' => 'Article narration setting saved.',
         'provider' => 'Audio backend saved.',
+        'voice' => 'Economy voice saved.',
     ];
     $notice = isset($_GET['ll_notice']) && is_string($_GET['ll_notice']) ? sanitize_key($_GET['ll_notice']) : '';
     $error = get_transient('ll_publisher_error_' . get_current_user_id());
@@ -204,6 +213,19 @@ function publisher_page() {
         echo '<div class="notice notice-success" role="status"><p>' . esc_html($messages[$notice]) . '</p></div>';
     }
 
+    if (using_drop_in()) {
+        $current = drop_in_voice();
+        echo '<section class="card"><h2>Narration voice</h2>';
+        $body = '<p><label for="ll-voice">Economy voice</label><br><select id="ll-voice" name="voice">';
+        foreach (ECONOMY_VOICES as $id => $label) {
+            $body .= '<option value="' . esc_attr($id) . '"' . selected($current, $id, false) . '>'
+                . esc_html($label) . '</option>';
+        }
+        $body .= '</select></p><p>New recordings use this voice. Existing audio keeps its original voice.</p>'
+            . '<button class="button button-primary" type="submit">Save voice</button>';
+        publisher_form('voice', $body);
+        echo '</section>';
+    }
     custom_provider_panel();
     pairing_panel();
     if (!using_custom_provider() && !pairing_configured()) {

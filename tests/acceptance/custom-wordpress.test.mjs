@@ -77,6 +77,7 @@ test('the release ZIP works with a custom backend and never attempts hosted traf
   await admin.getByLabel('Custom bearer token (optional)').fill(token);
   await admin.getByRole('button',{name:'Save audio backend'}).click();
   await admin.getByText('Audio backend saved.').waitFor();
+  assert.equal(await admin.locator('#ll-voice').count(), 0);
   assert.equal(await admin.getByText('Connect your Listen Later Publisher account').count(),0);
   await admin.getByLabel('Site narration default').selectOption('1');
   await admin.getByRole('button',{name:'Save site default'}).click();
