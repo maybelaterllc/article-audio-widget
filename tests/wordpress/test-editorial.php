@@ -2,7 +2,7 @@
 require_once '/wordpress/wp-load.php';
 function editorial_check($value,$message){if(!$value)throw new RuntimeException('EDITORIAL FAILED: '.$message);}
 editorial_check(function_exists('ListenLaterPublisher\\editorial_proxy'),'editorial adapter exists');
-ListenLaterPublisher\initialize_narration_settings();editorial_check(get_option('ll_publisher_default_enabled')==='0','activation persists default off');
+update_option('ll_publisher_default_enabled','0');ListenLaterPublisher\initialize_narration_settings();editorial_check(get_option('ll_publisher_default_enabled')==='0','reactivation preserves existing default off');
 update_option('ll_publisher_default_enabled','1',false);ListenLaterPublisher\initialize_narration_settings();editorial_check(get_option('ll_publisher_default_enabled')==='1','reactivation preserves explicit site default');
 editorial_check(ListenLaterPublisher\editorial_error(['malformed'])->get_error_code()==='service_unavailable','malformed upstream error sanitized');
 $tooLong=ListenLaterPublisher\editorial_error('article_too_long');

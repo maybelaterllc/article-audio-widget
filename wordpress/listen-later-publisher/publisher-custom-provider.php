@@ -5,6 +5,15 @@ defined('ABSPATH') || exit;
 const PROVIDER_OPTION = 'll_publisher_provider';
 
 function provider_settings() {
+    // Configuration is effective before activation and before any public request.
+    if (defined('LL_PUBLISHER_PROVIDER')) {
+        if (LL_PUBLISHER_PROVIDER === 'listen-later') return ['mode'=>'listen-later'];
+        if (LL_PUBLISHER_PROVIDER !== 'custom') return ['mode'=>'invalid'];
+        return ['mode'=>'custom',
+            'api_base'=>defined('LL_PUBLISHER_CUSTOM_API_BASE') ? LL_PUBLISHER_CUSTOM_API_BASE : '',
+            'token'=>defined('LL_PUBLISHER_CUSTOM_TOKEN') ? LL_PUBLISHER_CUSTOM_TOKEN : '',
+            'origins'=>defined('LL_PUBLISHER_CUSTOM_ORIGINS') ? LL_PUBLISHER_CUSTOM_ORIGINS : []];
+    }
     $settings = get_option(PROVIDER_OPTION, []);
     return is_array($settings) ? $settings : ['mode'=>'invalid'];
 }
@@ -39,10 +48,20 @@ function custom_base($raw) {
 function custom_config() {
     $settings = provider_settings();
     if (($settings['mode'] ?? null) !== 'custom' || custom_base($settings['api_base'] ?? null) === '') return null;
-    return $settings;
+    if (!is_string($settings['token'] ?? '') || !is_array($settings['origins'] ?? [])) return null;
+    $token = $settings['token'] ?? '';
+    if ($token !== '' && !preg_match('~\A[A-Za-z0-9._+/\x7e=-]{1,2048}\z~D', $token)) return null;
+    $origins = [];
+    foreach ($settings['origins'] ?? [] as $origin) {
+        $parts = custom_url_parts($origin);
+        if (!$parts || !in_array($parts['path'] ?? '', ['', '/'], true) || strpbrk($origin, '?#')) return null;
+        $origins[] = $parts['origin'];
+    }
+    return array_replace($settings, ['token'=>$token, 'origins'=>array_values(array_unique($origins))]);
 }
 
 function save_provider_settings($input) {
+    if (defined('LL_PUBLISHER_PROVIDER')) return new \WP_Error('provider', 'The audio backend is configured in wp-config.php.');
     $mode = $input['provider_mode'] ?? null;
     if (!in_array($mode, ['listen-later', 'custom'], true)) {
         return new \WP_Error('provider', 'Choose Listen Later or a custom backend.');
@@ -80,6 +99,10 @@ function save_provider_settings($input) {
 function custom_provider_panel() {
     $settings = provider_settings();
     $mode = using_custom_provider() ? 'custom' : 'listen-later';
+    if (defined('LL_PUBLISHER_PROVIDER')) {
+        echo '<section class="card"><h2>Audio backend</h2><p>The audio backend is configured in wp-config.php.</p></section>';
+        return;
+    }
     echo '<section class="card"><h2>Audio backend</h2>';
     $body = '<p><label for="ll-provider-mode">Provider</label> <select id="ll-provider-mode" name="provider_mode">'
         . '<option value="listen-later"'.selected($mode,'listen-later',false).'>Listen Later</option>'

@@ -36,12 +36,12 @@ class ReleaseTest(unittest.TestCase):
                 self.assertEqual(set(archive.namelist()), {'listen-later-publisher/' + name for name in (
                     'listen-later-publisher.php', 'publisher-admin.php', 'publisher-protocol.php', 'publisher-content.php',
                     'publisher-connection.php', 'publisher-editorial.php', 'publisher-editorial.js', 'publisher-admin.css',
-                    'publisher-custom-provider.php', 'player.js', 'player.css', 'listen-later-mark.png',
+                    'publisher-custom-provider.php', 'publisher-drop-in.php', 'player-drop-in.js', 'player-drop-in.css', 'player.js', 'player.css', 'listen-later-mark.png',
                     'player-custom.js', 'player-custom.css', 'LICENSE', 'LICENSES/bootstrap-icons.txt',
                 )})
                 self.assertEqual(archive.read('listen-later-publisher/LICENSE'), license_text)
                 self.assertEqual(archive.read('listen-later-publisher/LICENSES/bootstrap-icons.txt'), icons_license)
-                for name in ('player.js', 'player-custom.js'):
+                for name in ('player.js', 'player-custom.js', 'player-drop-in.js'):
                     self.assertIn(license_text, archive.read('listen-later-publisher/' + name), name)
                 self.assertIn(b' * License: MIT\n', archive.read('listen-later-publisher/listen-later-publisher.php'))
                 self.assertEqual(archive.read('listen-later-publisher/player-custom.css'), files['v1.css'])

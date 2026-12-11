@@ -2,7 +2,15 @@
 namespace ListenLaterPublisher;
 defined('ABSPATH') || exit;
 
-function initialize_narration_settings() { add_option('ll_publisher_default_enabled', '0', '', false); }
+function initialize_narration_settings() {
+    // Existing settings identify upgrades, including disconnected installations.
+    $fresh = get_option('ll_publisher_default_enabled', null) === null
+        && get_option(PROVIDER_OPTION, null) === null
+        && !get_option('ll_publisher_service_url', '') && !get_option(CREDENTIAL_OPTION, '')
+        && !get_option('ll_publisher_site_id', '') && !get_option('ll_publisher_pair_bound', []);
+    add_option('ll_publisher_default_enabled', $fresh ? '1' : '0', '', false);
+    if ($fresh) add_option('ll_publisher_drop_in', '1', '', false);
+}
 function narration_mode($id) {
     $value = get_post_meta($id, '_ll_publisher_enabled', true);
     return $value === '1' ? 'on' : ($value === '0' ? 'off' : 'inherit');
@@ -151,7 +159,7 @@ function editorial_panel($post) {
     if (!current_user_can('edit_post',$post->ID)) return;
     wp_nonce_field('ll_publisher_post_save','ll_publisher_post_nonce');
     echo narration_select($post->ID).'<p>Save the post to apply this setting. Narration uses the saved public article.</p>';
-    if (using_custom_provider()) return;
+    if (using_custom_provider() || using_drop_in()) return;
     if (!eligible($post)) {echo '<p>Publish a public article and enable its narration to use these controls.</p>';return;}
     if (editorial_credential()===null) {echo '<p>Connect this website with editorial access in your Listen Later Publisher account.</p>';return;}
     echo '<div data-ll-editorial data-endpoint="'.esc_url(rest_url(REST_NAMESPACE.'/posts/'.$post->ID.'/editorial/')).'" data-post-id="'.(int)$post->ID.'" data-user="'.(int)get_current_user_id().'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'"><p>Loading narration status…</p><noscript>Enable JavaScript to review narration.</noscript></div>';
@@ -160,7 +168,7 @@ function editorial_panel($post) {
 add_action('admin_enqueue_scripts',function($hook){
     if (in_array($hook,['post.php','post-new.php'],true) && get_post_type()==='post') {
         wp_enqueue_style('ll-publisher-admin',plugins_url('publisher-admin.css',__FILE__),[],VERSION);
-        if (using_custom_provider()) return;
+        if (using_custom_provider() || using_drop_in()) return;
         wp_enqueue_script('ll-publisher-editorial',plugins_url('publisher-editorial.js',__FILE__),[],VERSION,true);
     }
 });

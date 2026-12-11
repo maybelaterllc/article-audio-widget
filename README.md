@@ -2,13 +2,31 @@
 
 Add audio playback to public articles with an HTML snippet or the WordPress ZIP. The default installation uses Listen Later Publisher. To use your own backend, host the same release files and set its API base.
 
+The automatic installation described below is a release candidate. Its hosted-service rollout is pending. Local verification and release requirements are documented in the consuming Publisher repository.
+
 [Get the WordPress ZIP and player files](https://github.com/maybelaterllc/article-audio-widget/releases/latest).
 
 ## Install with Listen Later
 
-In the Publisher dashboard, add your site and copy its generated installation code. Publish the code on a sample article, verify the site, review the extracted text, and turn on listening. The dashboard supplies the site ID and verification challenge.
+Add this one script to your public article template.
 
-For WordPress, upload the release ZIP, activate **Listen Later Publisher**, and open **Settings → Listen Later Publisher**. Keep **Listen Later** selected. Paste the connection code from your Publisher account and enable the connection when storage is ready. Set the site default or choose individual public posts.
+~~~html
+<script defer src="https://publisher.listenlater.net/publisher/embed/v1.js" data-listenlater></script>
+~~~
+
+Publish an article containing the script and open it. Listen Later checks the published page, registers its website, and places the player in the article. The reader's first Play prepares the recording. The installation needs no Publisher account, site ID, connection code, build tools, or narration-provider key.
+
+For a fresh WordPress installation, upload the release ZIP and activate **Listen Later Publisher**. Eligible public posts receive the player automatically. Open **Settings → Listen Later Publisher** to change placement or which posts have narration. The [WordPress guide](docs/wordpress.md) covers existing installations and custom configuration before activation.
+
+The default allowance is 100,000 Economy narration characters per registrable domain each UTC month. Subdomains share that allowance. Private hosting suffixes are recognized, so separate tenants such as `alice.github.io` and `bob.github.io` have separate allowances. Reinstalling the player or claiming the website keeps its existing usage and recordings.
+
+Existing keyed snippets and paired WordPress installations keep their saved setup. Use their existing dashboard controls for changes. A domain already managed through that setup cannot obtain a second allowance by adding the universal script.
+
+## Claim an installed website
+
+Sign in to Publisher with a verified email address and open **Claim a website that already has the player**. Enter the exact public HTTPS home address, choose **Get verification tag**, and place the supplied tag in that home page's `<head>`. Choose **Verify and claim**, then remove the tag. Open an article with the player once before claiming so the installation has registered.
+
+Claiming links that exact website to your account and retains its recordings, article identities, and shared monthly usage. Each host is claimed separately. The first release supports the free Economy allowance. Host or path aliases and paid-plan upgrades are planned separately.
 
 ## Install with a custom backend
 
@@ -22,7 +40,9 @@ Copy the released **v1.js** and **v1.css** into the same directory on your site.
 
 The backend receives the article URL and supplies the audio. It can also offer its own Save flow. The browser loads the local release and contacts the configured provider.
 
-For WordPress, upload the same ZIP, choose **Custom backend** in the plugin settings, and enter the full API base. The plugin serves its own player files and forwards eligible article requests from WordPress. More setup details are in the [WordPress guide](docs/wordpress.md).
+For WordPress, configure your provider locally before activating the same ZIP to keep installation, playback, Save, and recovery entirely on your provider. The plugin serves its own player files and forwards eligible article requests from WordPress. The [WordPress guide](docs/wordpress.md) gives the configuration and the settings UI for later changes.
+
+Custom mode makes zero Listen Later requests, including attempted requests during failures. An empty or invalid custom setting displays a configuration error and stays in custom mode. Provider credentials remain on your server.
 
 ## Try the included provider
 

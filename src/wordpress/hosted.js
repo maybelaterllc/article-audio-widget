@@ -6,6 +6,10 @@ function wordpressAsset() {
     const raw = wordpressScript?.getAttribute('src');
     const url = new URL(raw);
     const local = url.protocol === 'http:' && url.hostname === '127.0.0.1';
+    if (WORDPRESS_DROP_IN) {
+      return url.origin === location.origin && url.pathname.endsWith('/listen-later-publisher/player-drop-in.js')
+        && !url.username && !url.password && !url.hash ? url : null;
+    }
     if (!raw || raw.trim() !== raw || (!local && url.protocol !== 'https:')
         || url.username || url.password || url.search || url.hash
         || url.pathname !== '/publisher/embed/wordpress-v1.js') return null;
@@ -24,7 +28,7 @@ function wordpressMount(mount, origin) {
     service = url.origin;
   } catch { return null; }
   if (mount.getAttribute('data-ll-wordpress-player') !== '1'
-      || service !== origin
+      || (WORDPRESS_DROP_IN ? mount.getAttribute('data-listenlater-drop-in') !== '1' : service !== origin)
       || !/^[a-z0-9][a-z0-9-]{2,62}$/.test(mount.getAttribute('data-site-id') || '')) return null;
   const endpoints = {};
   for (const [name, action] of [['status', 'status'], ['play', 'play'], ['save', 'save-intent']]) {
@@ -33,8 +37,8 @@ function wordpressMount(mount, origin) {
     endpoints[name] = value;
   }
   if (new Set(Object.values(endpoints).map(value => value.identity)).size !== 1) return null;
-  const identity = JSON.stringify([origin, mount.getAttribute('data-site-id'), ...Object.values(endpoints).map(value => value.url)]);
-  return {identity, status: endpoints.status.url, play: endpoints.play.url, save: endpoints.save.url};
+  const identity = JSON.stringify([origin, service, mount.getAttribute('data-site-id'), ...Object.values(endpoints).map(value => value.url)]);
+  return {identity, service, status: endpoints.status.url, play: endpoints.play.url, save: endpoints.save.url};
 }
 function wordpressTheme(mount, root) {
   const theme = mount.getAttribute('data-listenlater-theme');
@@ -53,7 +57,9 @@ function wordpressVisible(mount) {
 }
 function wordpressStyles(origin) {
   return new Promise(resolve => {
-    const href = origin + '/publisher/embed/wordpress-v1.css?v=' + WORDPRESS_PLAYER_CSS_SHA256;
+    const href = WORDPRESS_DROP_IN
+      ? new URL('player-drop-in.css?v=' + WORDPRESS_PLAYER_CSS_SHA256, wordpressScript.src).href
+      : origin + '/publisher/embed/wordpress-v1.css?v=' + WORDPRESS_PLAYER_CSS_SHA256;
     let link = document.querySelector('link[data-ll-wordpress-style="1"]');
     if (link && link.href !== href) { resolve(false); return; }
     if (link?.sheet) { resolve(true); return; }
@@ -101,7 +107,7 @@ async function startWordpress() {
       if (!endpoints) continue;
       const root = document.createElement('section');
       root.className = 'll-narration'; root.setAttribute('aria-label', 'Article narration');
-      root.dataset.llPlayer = ''; root.dataset.serviceOrigin = asset.origin; root.dataset.save = endpoints.save;
+      root.dataset.llPlayer = ''; root.dataset.serviceOrigin = endpoints.service; root.dataset.save = endpoints.save;
       root.innerHTML = PLAYER_MARKUP;
       wordpressTheme(mount, root);
       const record = {...endpoints, root, mount};
@@ -127,10 +133,23 @@ async function startWordpress() {
           || !current || current.identity !== record.identity) return Promise.reject(new Error('Player mount unavailable'));
       const options = {credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal};
       if (action !== 'status') { options.method = 'POST'; options.headers = {'X-LL-Intent': action === 'save' ? 'save-intent' : 'play'}; }
-      return fetch(record[action], options);
+      return fetch(record[action], options).then(async response => {
+        if (!WORDPRESS_DROP_IN || !response.ok) return response;
+        const data = await response.json();
+        if (data.state === 'ready') {
+          const media = new URL(data.audio_url);
+          const local = media.protocol === 'http:' && media.hostname === '127.0.0.1' && location.hostname === '127.0.0.1';
+          if ((!local && media.protocol !== 'https:') || media.username || media.password || media.hash || !media.pathname.startsWith('/media/')) {
+            throw new Error('Invalid recording');
+          }
+          root.dataset.serviceOrigin = media.origin;
+        }
+        return {ok:true, status:response.status, headers:response.headers, json:async () => data};
+      });
     };
     return {
       podcastOrigin: 'https://www.listenlater.net',
+      ...(WORDPRESS_DROP_IN ? {recordingPolicy:'authoritative'} : {}),
       status: signal => request('status', signal),
       play: signal => request('play', signal),
       saveIntent: signal => request('save', signal)

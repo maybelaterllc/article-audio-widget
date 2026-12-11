@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Listen Later Publisher
- * Description: Adds audio to explicitly enabled public articles with Listen Later or a custom backend.
- * Version: 0.10.1
+ * Description: Adds audio to public articles with Listen Later or a configured custom backend.
+ * Version: 0.11.0
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Requires at least: 6.8
@@ -13,7 +13,7 @@ namespace ListenLaterPublisher;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.10.1';
+const VERSION = '0.11.0';
 const REST_NAMESPACE = 'listenlater-publisher/v1';
 const CREDENTIAL_OPTION = 'll_publisher_site_credential';
 
@@ -78,6 +78,7 @@ function transport_configured() {
 
 function configured() {
     if (using_custom_provider()) return custom_config() !== null;
+    if (using_drop_in()) return true;
     return transport_configured() && get_option('ll_publisher_connected', '') === '1'
         && get_option('ll_publisher_connected_site', '') === untrailingslashit(home_url());
 }
@@ -217,6 +218,7 @@ function normalize_queue_response($result, $post_id) {
 function proxy($request) {
     $post = get_post((int) $request['id']);
     $operation = basename($request->get_route());
+    if (using_drop_in()) return drop_in_proxy($request);
     if (protocol_two()) {
         $result = protocol_proxy($post, $operation, $request);
     } else {
@@ -271,6 +273,8 @@ add_filter('the_content', function ($content) {
     }
     if (using_custom_provider()) {
         $widget = custom_player_markup(get_the_ID());
+    } elseif (using_drop_in()) {
+        $widget = drop_in_markup(get_the_ID());
     } else {
         $base = rest_url(REST_NAMESPACE . '/posts/' . get_the_ID() . '/');
         // The versioned mount contains transport identity only. Publisher owns all player UI.
@@ -286,6 +290,10 @@ add_action('wp_enqueue_scripts', function () {
         if (using_custom_provider()) {
             wp_enqueue_style('ll-publisher-custom-player', plugins_url('player-custom.css', __FILE__), [], VERSION);
             wp_enqueue_script('ll-publisher-custom-player', plugins_url('player-custom.js', __FILE__), [], VERSION, true);
+            return;
+        }
+        if (using_drop_in()) {
+            wp_enqueue_script('ll-publisher-drop-in', plugins_url('player-drop-in.js', __FILE__), [], VERSION, true);
             return;
         }
         // Null suppresses WordPress's ?ver query: compatible UI updates are independent of this plugin version.
@@ -323,3 +331,5 @@ require_once __DIR__ . '/publisher-editorial.php';
 
 register_activation_hook(__FILE__, __NAMESPACE__ . '\\initialize_narration_settings');
 require_once __DIR__ . '/publisher-custom-provider.php';
+
+require_once __DIR__ . '/publisher-drop-in.php';

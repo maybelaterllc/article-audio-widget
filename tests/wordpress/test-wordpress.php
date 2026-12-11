@@ -48,11 +48,15 @@ $service_url = 'http://127.0.0.1:8877';
 $site_id = 'publisher-staging';
 $credential = str_repeat('a', 48);
 
-// Fresh installs are disconnected and each post requires an explicit opt-in.
+// Fresh activation has automatic public playback and no account credentials.
 llp_check(!ListenLaterPublisher\transport_configured(), 'fresh install has no transport credentials');
-llp_check(!ListenLaterPublisher\configured(), 'fresh install is disconnected');
-llp_check(!ListenLaterPublisher\eligible($post), 'fresh post is disabled until explicit opt-in');
-llp_check(strpos(llp_render($id), 'data-ll-wordpress-player') === false, 'fresh post has no public widget');
+$automatic = !(defined('LL_PUBLISHER_CONNECTION_ORIGIN') && LL_PUBLISHER_CONNECTION_ORIGIN === '');
+llp_check(ListenLaterPublisher\configured() === $automatic, 'fresh install respects the configured automatic service');
+llp_check(ListenLaterPublisher\eligible($post) === $automatic, 'fresh public post inherits narration on when service is configured');
+llp_check((strpos(llp_render($id), 'data-listenlater-drop-in=') !== false) === $automatic, 'fresh post renders only its configured automatic player');
+// Continue the legacy manual-connection regression with its saved default.
+update_option('ll_publisher_default_enabled', '0');
+delete_option('ll_publisher_drop_in');
 
 wp_set_current_user(0);
 $admin_nonce = wp_create_nonce('ll_publisher_settings');

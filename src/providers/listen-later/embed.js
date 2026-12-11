@@ -201,38 +201,85 @@ function installationReport(message, response) {
   panel.textContent = 'Listen Later installation check. ' + message + (valid ? ' Support reference ' + ref : '');
 }
 
+async function bootstrapSite(service, installed) {
+  const article = new URL(location.href);
+  article.hash = '';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (!installed()) return null;
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 15000);
+    let response, data;
+    try {
+      response = await fetch(service + '/publisher-drop-in/bootstrap', {
+        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({article_url: article.href})
+      });
+      if (response.ok) data = await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) throw error;
+      response = null;
+    } finally { clearTimeout(deadline); }
+    if (!installed()) return null;
+    if (response?.ok) {
+      if (!uuid.test(data?.site_id || '') || data.coverage !== 'automatic') throw new Error('Invalid bootstrap settings');
+      return data.site_id;
+    }
+    if (attempt === 4 || response && response.status !== 408 && response.status !== 429 && response.status < 500) {
+      installationReport('Publisher could not initialize this article. Reload the page to try again.', response);
+      return null;
+    }
+    const retry = response?.headers.get('Retry-After');
+    const retrySeconds = retry && /^\d+$/.test(retry) ? Number(retry) : 0;
+    const retryDate = retry && !retrySeconds ? Date.parse(retry) : NaN;
+    const minimumDelay = retrySeconds * 1000 || (Number.isFinite(retryDate) ? retryDate - Date.now() : 0);
+    await new Promise(resolve => setTimeout(resolve, Math.max(1000 * Math.pow(2, attempt), Math.min(60000, minimumDelay))));
+  }
+  return null;
+}
+
 async function startGeneric() {
   if (!script || script.dataset.llInitialized) return;
-  const markers = document.querySelectorAll('script[data-listenlater-site]');
-  const siteId = script.getAttribute('data-listenlater-site');
+  const markerSelector = 'script[data-listenlater-site],script[data-listenlater]';
+  const markers = document.querySelectorAll(markerSelector);
+  const installedSiteId = script.getAttribute('data-listenlater-site');
+  const automatic = script.hasAttribute('data-listenlater');
+  let siteId = installedSiteId;
   if (markers.length !== 1 || markers[0] !== script) return installationReport('Use exactly one Publisher installation script on this page.');
-  if (!uuid.test(siteId || '')) return installationReport('The website ID is invalid. Copy fresh installation code from Publisher.');
+  if (automatic ? installedSiteId !== null : !uuid.test(siteId || '')) return installationReport('The website ID is invalid. Copy fresh installation code from Publisher.');
   const coverage = script.getAttribute('data-listenlater-coverage');
-  if (coverage !== null && !['selected', 'all_public'].includes(coverage)) return installationReport('The player coverage setting is invalid.');
+  if (automatic ? coverage !== null : coverage !== null && !['selected', 'all_public'].includes(coverage)) return installationReport('The player coverage setting is invalid.');
   const source = script.getAttribute('src');
   let asset;
   try { asset = new URL(source); } catch { return installationReport('The script address is invalid.'); }
   if (asset.protocol !== 'https:' || asset.username || asset.password || asset.search || asset.hash || asset.pathname !== '/publisher/embed/v1.js') return installationReport('The script address does not match the installation code.');
   script.dataset.llInitialized = '1';
   const service = asset.origin;
-  const controller = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), 15000);
+  const installed = () => document.querySelectorAll(markerSelector).length === 1 && script.isConnected
+    && script.hasAttribute('data-listenlater') === automatic && !script.hasAttribute('data-provider')
+    && script.getAttribute('data-listenlater-site') === installedSiteId
+    && script.getAttribute('data-listenlater-coverage') === coverage && script.getAttribute('src') === source;
+  let deadline;
   try {
+    if (automatic) {
+      // The service fetches the published page and verifies its universal marker.
+      // Keep the resulting public site handle in this closure, not in the markup.
+      siteId = await bootstrapSite(service, installed);
+      if (!siteId) return;
+    }
+    const controller = new AbortController();
+    deadline = setTimeout(() => controller.abort(), 15000);
     const response = await fetch(service + '/publisher-generic/config?site_id=' + siteId, {credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal});
     if (!response.ok) return installationReport('Publisher could not load the player settings (HTTP ' + response.status + ').', response);
     const config = await response.json();
-    // New installations choose coverage in their script. Existing snippets keep
-    // their saved mode until the publisher replaces the installation code.
-    const placementMode = coverage === null ? config.placement_mode : coverage;
+    // Universal installations use automatic placement. Keyed snippets retain
+    // their explicit coverage or the saved mode from their original installation.
+    const placementMode = automatic ? 'all_public' : coverage === null ? config.placement_mode : coverage;
     if (!['selected', 'all_public'].includes(placementMode) || typeof config.article_selector !== 'string') return installationReport('Publisher returned invalid player settings.');
     const prefix = config.path_prefix;
     const path = new URL(location.href).pathname; // Raw percent-encoded path, as on the server.
     if (typeof prefix !== 'string' || !prefix.startsWith('/') || !(path === prefix || path.startsWith(prefix.endsWith('/') ? prefix : prefix + '/'))) return installationReport('This page falls outside the configured article path.');
     // Recheck the installation after the asynchronous configuration request.
-    if (document.querySelectorAll('script[data-listenlater-site]').length !== 1 || !script.isConnected
-        || script.getAttribute('data-listenlater-site') !== siteId
-        || script.getAttribute('data-listenlater-coverage') !== coverage
-        || script.getAttribute('src') !== source) return installationReport('The installation script changed while its settings were loading.');
+    if (!installed()) return installationReport('The installation script changed while its settings were loading.');
     let placement;
     if (placementMode === 'selected') {
       // The publisher already chose the insertion point. Browser article

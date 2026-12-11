@@ -126,6 +126,7 @@ function pairing_panel() {
     $bound = get_option(PAIR_BOUND, []);$pending = get_option(PAIR_PENDING, []);
     $connected = configured();
     echo '<section class="card"><h2>Connect your Listen Later Publisher account</h2>';
+    if (using_drop_in()) echo '<p>The player works automatically on public posts. Connecting an account is optional.</p>';
     if ($bound) {
         $state = ($bound['home_url'] ?? '') !== untrailingslashit(home_url()) ? 'This copy needs its own registration.' : ($connected ? 'Website connected and verified.' : (($bound['state'] ?? '') === 'preparing_storage' ? 'Site verified. Preparing storage.' : 'Site verified. Check setup status in your Listen Later Publisher account.'));
         echo '<p>'.esc_html($state).'</p>';

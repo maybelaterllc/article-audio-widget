@@ -2,6 +2,8 @@
 
 The HTML embed takes a complete HTTPS API base in `data-provider`. The value can include a path prefix. Serve `v1.js` and `v1.css` from your own site. The WordPress plugin proxies the same API on its server and can attach a configured bearer token. For the local example only, both can use HTTP on `127.0.0.1`.
 
+An explicit `data-provider` selects custom mode before constructing the Listen Later transport, even if the script also contains a Listen Later marker. Empty, malformed, or unavailable custom configuration stays in custom mode. The installation, its local assets, status, Play, Save, and error recovery must produce zero attempted requests to Listen Later. The same boundary applies to WordPress server requests. Configure WordPress before activation using the [provider constants](wordpress.md#custom-configuration-before-activation).
+
 The three operations below are JSON POSTs relative to that base. With `https://audio.example.com/widget/v1`, the status URL is `https://audio.example.com/widget/v1/status`.
 
 | Operation | Trigger | Required behavior |
@@ -49,3 +51,15 @@ Media and Save URLs must use the API origin or an explicitly configured origin. 
 For cross-origin HTML embeds, allow your blog origin in CORS and accept `POST` with `Content-Type: application/json`. The HTML embed omits credentials. Put provider secrets in your backend or WordPress. JSON requests reject redirects. For withdrawn articles, deny new playback and Save and revoke access to any media URLs already issued. The player bounds retries and stays with the configured provider.
 
 The [reference server](../examples/provider/server.py) implements the protocol using the Python standard library. The [browser contract tests](../tests/custom/embed.test.mjs) exercise real HTTP, simultaneous Play, withdrawal, Save, and failure recovery.
+
+## Listen Later universal installation
+
+The built-in adapter uses the universal script in the [installation guide](../README.md#install-with-listen-later). It sends `POST /publisher-drop-in/bootstrap` to the script's origin with only `article_url`. The source page's exact origin must match the request's `Origin`. The browser omits credentials, removes the article fragment, and rejects redirects.
+
+~~~json
+{"site_id":"12345678-1234-1234-1234-123456789abc","coverage":"automatic"}
+~~~
+
+After this response, the adapter reads `/publisher-generic/config?site_id=...`, preserves its article selector and path scope, and uses the existing `status`, `play`, and `save-intent` routes under `/publisher-generic/`. Those three requests carry `site_id` and `article_url`. The bootstrap returns a public site handle. Owner identity and usage data belong to authenticated management flows.
+
+The service fetches the published article to verify the universal installation marker and checks source eligibility during article actions. The marker establishes permission to serve the public player. Account claiming separately requires an authenticated, verified owner and a temporary home-page proof. Network errors, HTTP 408, 429, and server failures cause at most five bootstrap attempts. Bootstrap and status never request synthesis. A custom backend implements the three-operation API above and supplies its own installation authority.
