@@ -2,7 +2,7 @@
 
 **Give your articles a Play button.** Readers can listen on your site or save a story to their podcast app for the ride home.
 
-[**Hear a sample article (1:24)**](https://publisher.listenlater.net/the-long-way-home) · [Get the HTML snippet](#html) · [Download the WordPress plugin](https://github.com/maybelaterllc/article-audio-widget/releases/download/v0.12.0/listen-later-publisher-0.12.0.zip)
+[**Hear a sample article (1:24)**](https://publisher.listenlater.net/the-long-way-home) · [Get the HTML snippet](#html) · [Download the WordPress plugin](https://github.com/maybelaterllc/article-audio-widget/releases/download/v1.0.0/listen-later-publisher-1.0.0.zip)
 
 Add a **Listen to this article** player with one line of HTML or the WordPress plugin. Listen Later handles text-to-speech and audio hosting. **No signup or API key required.**
 
@@ -28,7 +28,7 @@ Publish the change and open an article. Listen Later registers your site automat
 
 The plugin requires WordPress 6.8+ and PHP 8.3+. Using your own audio service? [Configure it before activation](docs/wordpress.md#custom-configuration-before-activation).
 
-1. [Download the plugin ZIP](https://github.com/maybelaterllc/article-audio-widget/releases/download/v0.12.0/listen-later-publisher-0.12.0.zip).
+1. [Download the v1.0.0 plugin ZIP](https://github.com/maybelaterllc/article-audio-widget/releases/download/v1.0.0/listen-later-publisher-1.0.0.zip).
 2. Go to **Plugins → Add Plugin → Upload Plugin**, select the ZIP and click **Install Now**.
 3. Activate **Listen Later Publisher** and open a public post. The player appears automatically on eligible posts.
 
@@ -72,7 +72,7 @@ Click a name to hear a sample. Choose a voice that matches your article’s lang
         data-listenlater data-listenlater-voice="ff_siwis"></script>
 ~~~
 
-**WordPress** — Open **Settings → Listen Later Publisher → Narration voice**, choose an **Economy voice** and click **Save voice**. This setting is available for automatic installations in [v0.12.0](https://github.com/maybelaterllc/article-audio-widget/releases/tag/v0.12.0) and later.
+**WordPress** — Open **Settings → Listen Later Publisher → Narration voice**, choose an **Economy voice** and click **Save voice**. If you manage your site through the Publisher dashboard, choose your voice there.
 
 Only new recordings use your selection. Existing recordings and those already in progress keep their original voice. If your site caches pages, the new choice takes effect when your site serves the updated page. [More about voice settings](docs/economy-voices.md)
 

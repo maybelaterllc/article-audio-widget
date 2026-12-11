@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -21,6 +22,12 @@ class ReleaseTest(unittest.TestCase):
             checksums = files.pop('SHA256SUMS').decode().splitlines()
             self.assertEqual(checksums, [f'{hashlib.sha256(data).hexdigest()}  {name}' for name, data in sorted(files.items())])
             manifest = json.loads(files['plugin-download.json'])
+            version = manifest['version']
+            self.assertEqual(manifest['filename'], f'listen-later-publisher-{version}.zip')
+            readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+            downloads = re.findall(r'\((https://github[.]com/[^)]+/releases/download/[^)]+[.]zip)\)', readme)
+            expected = f"https://github.com/maybelaterllc/article-audio-widget/releases/download/v{version}/{manifest['filename']}"
+            self.assertEqual(set(downloads), {expected})
             self.assertEqual(manifest['connection_origin'], 'https://publisher.listenlater.net')
             self.assertEqual(manifest['sha256'], hashlib.sha256(files[manifest['filename']]).hexdigest())
             for name, digest in manifest['source'].items():
