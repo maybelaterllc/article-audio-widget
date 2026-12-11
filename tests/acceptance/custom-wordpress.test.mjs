@@ -11,7 +11,9 @@ const origin = 'http://127.0.0.1:'+wpPort;
 const password = 'local-wordpress-fixture-password';
 const token = 'isolated-example-provider-token';
 const saveLabel = 'Save to the example queue';
-const archive = new URL('../../dist/listen-later-publisher-0.10.0.zip',import.meta.url);
+const dist = new URL('../../dist/', import.meta.url);
+const {filename} = JSON.parse(await readFile(new URL('plugin-download.json', dist), 'utf8'));
+const archive = new URL(filename, dist);
 
 const originalListen = Server.prototype.listen;
 Server.prototype.listen = function(port,...args) {
@@ -39,7 +41,7 @@ test('the release ZIP works with a custom backend and never attempts hosted traf
         LL_PUBLISHER_ALLOW_LOOPBACK:true},
       steps:[{step:'runPHP',code:"<?php require '/wordpress/wp-load.php'; if(!is_dir(WPMU_PLUGIN_DIR)) mkdir(WPMU_PLUGIN_DIR); "
         +"file_put_contents(WPMU_PLUGIN_DIR.'/widget-fixture.php',base64_decode('"+Buffer.from(networkGuard).toString('base64')+"'));"},
-      {step:'installPlugin',pluginData:{resource:'literal',name:'listen-later-publisher-0.10.0.zip',contents:bytes},
+      {step:'installPlugin',pluginData:{resource:'literal',name:filename,contents:bytes},
         options:{activate:true,targetFolderName:'listen-later-publisher'}}]
     }
   });

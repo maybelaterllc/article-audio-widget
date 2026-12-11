@@ -2,7 +2,9 @@
 /**
  * Plugin Name: Listen Later Publisher
  * Description: Adds audio to explicitly enabled public articles with Listen Later or a custom backend.
- * Version: 0.10.0
+ * Version: 0.10.1
+ * License: MIT
+ * License URI: https://opensource.org/license/mit
  * Requires at least: 6.8
  * Requires PHP: 8.3
  */
@@ -11,7 +13,7 @@ namespace ListenLaterPublisher;
 
 defined('ABSPATH') || exit;
 
-const VERSION = '0.10.0';
+const VERSION = '0.10.1';
 const REST_NAMESPACE = 'listenlater-publisher/v1';
 const CREDENTIAL_OPTION = 'll_publisher_site_credential';
 

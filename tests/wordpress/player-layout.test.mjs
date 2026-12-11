@@ -249,7 +249,9 @@ test('WordPress and generic distributions use the same canonical layout CSS', as
     readFile(new URL('../../dist-fixtures/player.css', import.meta.url), 'utf8'),
     readFile(new URL('../../dist/v1.css', import.meta.url), 'utf8'),
   ]);
-  assert.equal(wordpress, css); assert.equal(generic, css);
+  const license = await readFile(new URL('../../LICENSE', import.meta.url), 'utf8');
+  const licensedCss = '/*!\n' + license + '*/\n' + css;
+  assert.equal(wordpress, licensedCss); assert.equal(generic, licensedCss);
 });
 
 for (const width of [320,390,800]) test(`podcast explanation follows only an available action at ${width}px`, async t => {

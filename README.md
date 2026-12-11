@@ -1,6 +1,8 @@
-# Publisher article widget
+# Article Audio Widget
 
 Add audio playback to public articles with an HTML snippet or the WordPress ZIP. The default installation uses Listen Later Publisher. To use your own backend, host the same release files and set its API base.
+
+[Get the WordPress ZIP and player files](https://github.com/maybelaterllc/article-audio-widget/releases/latest).
 
 ## Install with Listen Later
 
@@ -33,7 +35,7 @@ Open `http://127.0.0.1:8081/articles/example`. The first Play prepares the sampl
 
 ## Build and test
 
-Python 3 builds the assets and ZIP without third-party packages. The release includes the HTML embed files, central WordPress assets, a shared player for the hosted reader, the WordPress ZIP and its manifest, and SHA-256 checksums.
+Python 3 builds the assets and ZIP without third-party packages. The release includes the HTML embed files, central WordPress assets, a shared player for the hosted reader, the WordPress ZIP and its manifest, the MIT license, and SHA-256 checksums.
 
 ~~~
 npm ci
@@ -44,4 +46,10 @@ npm run test:wordpress
 
 The WordPress harness uses disposable WordPress Playground installations. The [provider contract](docs/providers.md) describes the HTTP API and the [WordPress guide](docs/wordpress.md) includes the offline ZIP acceptance command.
 
-The distributed styles carry the Bootstrap Icons MIT notice. See [icon attribution](src/player/icons/README.md).
+## License
+
+The Publisher widget is available under the [MIT License](LICENSE). The
+release assets and WordPress ZIP include the license text.
+
+Bootstrap Icons 1.11.3 is used under its own MIT notice, which is included in
+the distributed player styles and the WordPress ZIP. See the [original license](src/player/icons/LICENSE) and [icon attribution](src/player/icons/README.md).

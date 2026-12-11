@@ -13,6 +13,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / 'wordpress/listen-later-publisher'
 SOURCE = ROOT / 'src'
+PROJECT_LICENSE = ROOT / 'LICENSE'
+ICONS_LICENSE = SOURCE / 'player/icons/LICENSE'
 ORIGIN = 'https://publisher.listenlater.net'
 PLUGIN_FILES = (
     'listen-later-publisher.php', 'publisher-admin.php', 'publisher-protocol.php',
@@ -68,9 +70,11 @@ def plugin_entry(entry):
 
 def release():
     logo = LOGO.read_bytes()
-    css = (SOURCE / 'player/player.css').read_bytes()
+    license_text = PROJECT_LICENSE.read_bytes()
+    notice = b'/*!\n' + license_text + b'*/\n'
+    css = notice + (SOURCE / 'player/player.css').read_bytes()
     player = source('player/player.js')
-    shared = source('providers/listen-later/player-policy.js') + player
+    shared = notice.decode('ascii') + source('providers/listen-later/player-policy.js') + player
     custom = source('providers/custom/http.js')
     template = source('embed/player.html')
     logo_data = 'data:image/png;base64,' + base64.b64encode(logo).decode()
@@ -81,6 +85,7 @@ def release():
     digest = json.dumps(sha(css)) + ';\n'
     wordpress_endpoints = source('wordpress/endpoint.js')
     assets = {
+        'LICENSE': license_text,
         'v1.js': bundle(shared, hosted + portable + 'const WIDGET_CSS_SHA256 = ' + digest
                         + source('providers/listen-later/embed.js') + source('embed/start.js')),
         'v1.css': css,
@@ -93,8 +98,12 @@ def release():
               'player.css': css, 'listen-later-mark.png': logo}
     files = {name: (PLUGIN / name).read_bytes() for name in PLUGIN_FILES}
     files.update(legacy)
-    files['player-custom.js'] = bundle(player, portable + wordpress_endpoints + source('wordpress/custom.js'))
-    files['player-custom.css'] = css
+    files.update({
+        'LICENSE': license_text,
+        'LICENSES/bootstrap-icons.txt': ICONS_LICENSE.read_bytes(),
+        'player-custom.js': bundle(notice.decode('ascii') + player, portable + wordpress_endpoints + source('wordpress/custom.js')),
+        'player-custom.css': css,
+    })
     version, files['listen-later-publisher.php'] = plugin_entry(files['listen-later-publisher.php'])
     filename = f'listen-later-publisher-{version}.zip'
     assets[filename] = archive(files)
@@ -103,7 +112,7 @@ def release():
         'player/player.js', 'player/player.css', 'providers/listen-later/player-policy.js',
         'providers/custom/http.js', 'providers/custom/footer.html', 'embed/player.html',
         'wordpress/bundled.js', 'wordpress/custom.js', 'wordpress/endpoint.js',
-    )] + [LOGO]
+    )] + [LOGO, PROJECT_LICENSE, ICONS_LICENSE]
     metadata = {'version': version, 'filename': filename, 'connection_origin': ORIGIN,
                 'sha256': sha(assets[filename]), 'source': {
                     path.relative_to(ROOT).as_posix(): sha(path.read_bytes()) for path in sorted(sources)}}
